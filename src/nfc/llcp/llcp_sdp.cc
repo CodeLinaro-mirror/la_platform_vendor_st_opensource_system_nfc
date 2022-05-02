@@ -131,7 +131,7 @@ tLLCP_STATUS llcp_sdp_send_sdreq(uint8_t tid, char* p_name) {
   uint16_t available_bytes;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - tid=0x%x, ServiceName=%s", __func__, tid, p_name);
+      << StringPrintf("%s; tid=0x%x, ServiceName=%s", __func__, tid, p_name);
 
   /* if there is no pending SNL */
   if (!llcp_cb.sdp_cb.p_snl) {
@@ -226,7 +226,7 @@ static tLLCP_STATUS llcp_sdp_send_sdres(uint8_t tid, uint8_t sap) {
   uint16_t available_bytes;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - tid=0x%x, SAP=0x%x", __func__, tid, sap);
+      << StringPrintf("%s; tid=0x%x, SAP=0x%x", __func__, tid, sap);
 
   /* if there is no pending SNL */
   if (!llcp_cb.sdp_cb.p_snl) {
@@ -325,7 +325,7 @@ static void llcp_sdp_return_sap(uint8_t tid, uint8_t sap) {
   uint8_t i;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - tid=0x%x, SAP=0x%x", __func__, tid, sap);
+      << StringPrintf("%s; tid=0x%x, SAP=0x%x", __func__, tid, sap);
 
   for (i = 0; i < LLCP_MAX_SDP_TRANSAC; i++) {
     if ((llcp_cb.sdp_cb.transac[i].p_cback) &&
@@ -390,7 +390,7 @@ tLLCP_STATUS llcp_sdp_proc_snl(uint16_t sdu_length, uint8_t* p) {
       ((llcp_cb.lcb.agreed_major_version == LLCP_MIN_SNL_MAJOR_VERSION) &&
        (llcp_cb.lcb.agreed_minor_version < LLCP_MIN_SNL_MINOR_VERSION))) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - version number less than 1.1, SNL not "
+        "%s; version number less than 1.1, SNL not "
         "supported.",
         __func__);
     return LLCP_STATUS_FAIL;
@@ -425,7 +425,7 @@ tLLCP_STATUS llcp_sdp_proc_snl(uint16_t sdu_length, uint8_t* p) {
               if (length == 1) {
                 /* For P2P in LLCP mode TC_CTO_TAR_BI_03_x(x=3) fix */
                 LOG(ERROR) << StringPrintf(
-                    "Empty service name URI in LLCP_SDREQ_TYPE");
+                    "%s; Empty service name URI in LLCP_SDREQ_TYPE", __func__);
                 llcp_sdp_send_sdres(tid, sap);
                 break;
               } else {
@@ -433,8 +433,8 @@ tLLCP_STATUS llcp_sdp_proc_snl(uint16_t sdu_length, uint8_t* p) {
                 /* Bad service name length, send SYMM */
               }
             }
-            LOG(ERROR) << StringPrintf("bad length (%d) in LLCP_SDREQ_TYPE",
-                                       length);
+            LOG(ERROR) << StringPrintf("%s; bad length (%d) in LLCP_SDREQ_TYPE",
+                                       __func__, length);
           }
           break;
 
@@ -448,12 +448,12 @@ tLLCP_STATUS llcp_sdp_proc_snl(uint16_t sdu_length, uint8_t* p) {
               llcp_sdp_return_sap(tid, sap);
             } else {
               LOG(ERROR) << StringPrintf(
-                  "%s - bad length (%d) in LLCP_SDRES_TYPE", __func__, length);
+                  "%s; bad length (%d) in LLCP_SDRES_TYPE", __func__, length);
             }
             break;
 
           default:
-            LOG(WARNING) << StringPrintf("%s - Unknown type (0x%x) is ignored",
+            LOG(WARNING) << StringPrintf("%s; Unknown type (0x%x) is ignored",
                                          __func__, type);
             break;
         }
@@ -468,7 +468,7 @@ tLLCP_STATUS llcp_sdp_proc_snl(uint16_t sdu_length, uint8_t* p) {
     }
 
     if (sdu_length) {
-      LOG(ERROR) << StringPrintf("%s - Bad format of SNL", __func__);
+      LOG(ERROR) << StringPrintf("%s; Bad format of SNL", __func__);
       return LLCP_STATUS_FAIL;
     } else {
       return LLCP_STATUS_SUCCESS;

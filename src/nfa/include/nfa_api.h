@@ -619,10 +619,10 @@ typedef struct {
   uint16_t hci_netwk_enable_timeout;
   /* Maximum time to wait for EE DISC REQ NTF(s) after HOT PLUG EVT(s) */
   uint16_t hcp_response_timeout;
-  /* Number of host in the whitelist of Terminal host */
-  uint8_t num_whitelist_host;
-  /* Whitelist of Terminal Host */
-  uint8_t* p_whitelist;
+  /* Number of host in the allowlist of Terminal host */
+  uint8_t num_allowlist_host;
+  /* Allowlist of Terminal Host */
+  uint8_t* p_allowlist;
 } tNFA_HCI_CFG;
 
 /*
@@ -1411,6 +1411,17 @@ extern void NFA_EnableDtamode(tNFA_eDtaModes eDtaMode);
 **
 *******************************************************************************/
 extern void NFA_DisableDtamode(void);
+
+/*******************************************************************************
+**
+** Function:        NFA_SetNfcSecure
+**
+** Description:     Set NFC secure flag
+**
+** Returns:         none:
+**
+*******************************************************************************/
+extern void NFA_SetNfcSecure(bool status);
 
 /*******************************************************************************
 ** Function         NFA_GetNCIVersion

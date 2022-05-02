@@ -130,6 +130,9 @@ typedef struct {
   uint8_t num_tlvs;                       /* number of TLVs           */
   tNFA_EE_TLV ee_tlv[NFC_MAX_EE_TLVS];    /* the TLV                  */
   uint8_t ee_power_supply_status;         /* The NFCEE Power supply */
+  tNFA_NFC_PROTOCOL la_protocol;          /* Listen A protocol    */
+  tNFA_NFC_PROTOCOL lb_protocol;          /* Listen B protocol    */
+  tNFA_NFC_PROTOCOL lf_protocol;          /* Listen F protocol    */
 } tNFA_EE_INFO;
 
 typedef struct {
@@ -181,11 +184,11 @@ typedef struct {
 } tNFA_EE_FORCE_ROUTING_RSP;
 
 typedef struct {
-  tNFA_HANDLE ee_handle; /* Handle of MFCEE      */
-  tNFA_PROTOCOL_MASK la_protocol;  /* Listen A protocol    */
-  tNFA_PROTOCOL_MASK lb_protocol;  /* Listen B protocol    */
-  tNFA_PROTOCOL_MASK lf_protocol;  /* Listen F protocol    */
-  tNFA_PROTOCOL_MASK lbp_protocol; /* Listen B' protocol   */
+  tNFA_HANDLE ee_handle;          /* Handle of MFCEE      */
+  tNFA_NFC_PROTOCOL la_protocol;  /* Listen A protocol    */
+  tNFA_NFC_PROTOCOL lb_protocol;  /* Listen B protocol    */
+  tNFA_NFC_PROTOCOL lf_protocol;  /* Listen F protocol    */
+  tNFA_NFC_PROTOCOL lbp_protocol; /* Listen B' protocol   */
 } tNFA_EE_DISCOVER_INFO;
 
 /* Data for NFA_EE_DISCOVER_REQ_EVT */

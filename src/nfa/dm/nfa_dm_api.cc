@@ -103,7 +103,7 @@ tNFA_STATUS NFA_Enable(tNFA_DM_CBACK* p_dm_cback,
 
   /* Validate parameters */
   if ((!p_dm_cback) || (!p_conn_cback)) {
-    LOG(ERROR) << StringPrintf("%s - error null callback", __func__);
+    LOG(ERROR) << StringPrintf("%s; error null callback", __func__);
     return (NFA_STATUS_FAILED);
   }
 
@@ -145,7 +145,7 @@ tNFA_STATUS NFA_Disable(bool graceful) {
   tNFA_DM_API_DISABLE* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("NFA_Disable (graceful=%i)", graceful);
+      << StringPrintf("%s; (graceful=%i)", __func__, graceful);
 
   p_msg = (tNFA_DM_API_DISABLE*)GKI_getbuf(sizeof(tNFA_DM_API_DISABLE));
   if (p_msg != nullptr) {
@@ -243,7 +243,7 @@ tNFA_STATUS NFA_SetConfig(tNFA_PMID param_id, uint8_t length, uint8_t* p_data) {
   tNFA_DM_API_SET_CONFIG* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - param_id:0x%X", __func__, param_id);
+      << StringPrintf("%s; param_id:0x%X", __func__, param_id);
 
   p_msg = (tNFA_DM_API_SET_CONFIG*)GKI_getbuf(
       (uint16_t)(sizeof(tNFA_DM_API_SET_CONFIG) + length));
@@ -281,7 +281,7 @@ tNFA_STATUS NFA_GetConfig(uint8_t num_ids, tNFA_PMID* p_param_ids) {
   tNFA_DM_API_GET_CONFIG* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - num_ids: %i", __func__, num_ids);
+      << StringPrintf("%s; num_ids: %i", __func__, num_ids);
 
   p_msg = (tNFA_DM_API_GET_CONFIG*)GKI_getbuf(
       (uint16_t)(sizeof(tNFA_DM_API_GET_CONFIG) + num_ids));
@@ -344,10 +344,10 @@ tNFA_STATUS NFA_RequestExclusiveRfControl(tNFA_TECHNOLOGY_MASK poll_mask,
   tNFA_DM_API_REQ_EXCL_RF_CTRL* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - poll_mask=0x%x", __func__, poll_mask);
+      << StringPrintf("%s; poll_mask=0x%x", __func__, poll_mask);
 
   if (!p_conn_cback) {
-    LOG(ERROR) << StringPrintf("%s - error null callback", __func__);
+    LOG(ERROR) << StringPrintf("%s; error null callback", __func__);
     return (NFA_STATUS_FAILED);
   }
 
@@ -390,7 +390,7 @@ tNFA_STATUS NFA_ReleaseExclusiveRfControl(void) {
 
   if (!nfa_dm_cb.p_excl_conn_cback) {
     LOG(ERROR) << StringPrintf(
-        "%s - Exclusive rf control is not in "
+        "%s; Exclusive rf control is not in "
         "progress",
         __func__);
     return (NFA_STATUS_FAILED);
@@ -445,7 +445,7 @@ tNFA_STATUS NFA_EnablePolling(tNFA_TECHNOLOGY_MASK poll_mask) {
   tNFA_DM_API_ENABLE_POLL* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - 0x%X", __func__, poll_mask);
+      << StringPrintf("%s; 0x%X", __func__, poll_mask);
 
   p_msg = (tNFA_DM_API_ENABLE_POLL*)GKI_getbuf(sizeof(tNFA_DM_API_ENABLE_POLL));
   if (p_msg != nullptr) {
@@ -661,7 +661,7 @@ tNFA_STATUS NFA_SetP2pListenTech(tNFA_TECHNOLOGY_MASK tech_mask) {
   tNFA_DM_API_SET_P2P_LISTEN_TECH* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - tech_mask:0x%X", __func__, tech_mask);
+      << StringPrintf("%s; tech_mask:0x%X", __func__, tech_mask);
 
   p_msg = (tNFA_DM_API_SET_P2P_LISTEN_TECH*)GKI_getbuf(
       sizeof(tNFA_DM_API_SET_P2P_LISTEN_TECH));
@@ -765,10 +765,9 @@ tNFA_STATUS NFA_SetRfDiscoveryDuration(uint16_t discovery_period_ms) {
 
   DLOG_IF(INFO, nfc_debug_enabled) << __func__;
 
-/* Post the API message */
+  /* Post the API message */
   p_msg = (tNFA_DM_API_SET_RF_DISC_DUR*)GKI_getbuf(
       sizeof(tNFA_DM_API_SET_RF_DISC_DUR));
-
   if (p_msg != nullptr) {
     p_msg->hdr.event = NFA_DM_API_SET_RF_DISC_DURATION_EVT;
 
@@ -806,14 +805,14 @@ tNFA_STATUS NFA_Select(uint8_t rf_disc_id, tNFA_NFC_PROTOCOL protocol,
   tNFA_DM_API_SELECT* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - rf_disc_id:0x%X, protocol:0x%X, rf_interface:0x%X",
+      << StringPrintf("%s; rf_disc_id:0x%X, protocol:0x%X, rf_interface:0x%X",
                       __func__, rf_disc_id, protocol, rf_interface);
 
   if (((rf_interface == NFA_INTERFACE_ISO_DEP) &&
        (protocol != NFA_PROTOCOL_ISO_DEP)) ||
       ((rf_interface == NFA_INTERFACE_NFC_DEP) &&
        (protocol != NFA_PROTOCOL_NFC_DEP))) {
-    LOG(ERROR) << StringPrintf("%s - RF interface is not matched protocol",
+    LOG(ERROR) << StringPrintf("%s; RF interface is not matched protocol",
                                __func__);
     return (NFA_STATUS_INVALID_PARAM);
   }
@@ -902,7 +901,7 @@ extern tNFA_STATUS NFA_Deactivate(bool sleep_mode) {
   tNFA_DM_API_DEACTIVATE* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - sleep_mode:%i", __func__, sleep_mode);
+      << StringPrintf("%s; sleep_mode:%i", __func__, sleep_mode);
 
   p_msg = (tNFA_DM_API_DEACTIVATE*)GKI_getbuf(
       (uint16_t)(sizeof(tNFA_DM_API_DEACTIVATE)));
@@ -944,11 +943,8 @@ tNFA_STATUS NFA_SendRawFrame(uint8_t* p_raw_data, uint16_t data_len,
   uint8_t* p;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - data_len:%d", __func__, data_len);
+      << StringPrintf("%s; data_len:%d", __func__, data_len);
 
-  /* Validate parameters */
-  if ((data_len == 0) || (p_raw_data == nullptr))
-    return (NFA_STATUS_INVALID_PARAM);
 
   size = NFC_HDR_SIZE + NCI_MSG_OFFSET_SIZE + NCI_DATA_HDR_SIZE + data_len;
   /* Check for integer overflow */
@@ -964,7 +960,9 @@ tNFA_STATUS NFA_SendRawFrame(uint8_t* p_raw_data, uint16_t data_len,
     p_msg->len = data_len;
 
     p = (uint8_t*)(p_msg + 1) + p_msg->offset;
-    memcpy(p, p_raw_data, data_len);
+    if ((data_len != 0) && (p_raw_data != nullptr)) {
+      memcpy(p, p_raw_data, data_len);
+    }
 
     nfa_sys_sendmsg(p_msg);
 
@@ -1009,13 +1007,13 @@ tNFA_STATUS NFA_RegisterNDefTypeHandler(bool handle_whole_message, tNFA_TNF tnf,
   tNFA_DM_API_REG_NDEF_HDLR* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - handle whole ndef message: %i, "
+      "%s; handle whole ndef message: %i, "
       "tnf=0x%02x",
       __func__, handle_whole_message, tnf);
 
   /* Check for NULL callback */
   if (!p_ndef_cback) {
-    LOG(ERROR) << StringPrintf("error - null callback");
+    LOG(ERROR) << StringPrintf("%s; error - null callback", __func__);
     return (NFA_STATUS_INVALID_PARAM);
   }
 
@@ -1069,13 +1067,13 @@ extern tNFA_STATUS NFA_RegisterNDefUriHandler(bool handle_whole_message,
   tNFA_DM_API_REG_NDEF_HDLR* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - handle whole ndef message: %i, "
+      "%s; handle whole ndef message: %i, "
       "uri_id=0x%02x",
       __func__, handle_whole_message, uri_id);
 
   /* Check for NULL callback */
   if (!p_ndef_cback) {
-    LOG(ERROR) << StringPrintf("%s - error - null callback", __func__);
+    LOG(ERROR) << StringPrintf("%s; error - null callback", __func__);
     return (NFA_STATUS_INVALID_PARAM);
   }
 
@@ -1123,7 +1121,7 @@ extern tNFA_STATUS NFA_DeregisterNDefTypeHandler(tNFA_HANDLE ndef_type_handle) {
   tNFA_DM_API_DEREG_NDEF_HDLR* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - handle 0x%08x", __func__, ndef_type_handle);
+      << StringPrintf("%s; handle 0x%08x", __func__, ndef_type_handle);
 
   p_msg = (tNFA_DM_API_DEREG_NDEF_HDLR*)GKI_getbuf(
       (uint16_t)(sizeof(tNFA_DM_API_DEREG_NDEF_HDLR)));
@@ -1158,10 +1156,10 @@ tNFA_STATUS NFA_PowerOffSleepMode(bool start_stop) {
   NFC_HDR* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - start_stop=%d", __func__, start_stop);
+      << StringPrintf("%s; start_stop=%d", __func__, start_stop);
 
   if (nfa_dm_cb.flags & NFA_DM_FLAGS_SETTING_PWR_MODE) {
-    LOG(ERROR) << StringPrintf("%s - NFA DM is busy to update power mode",
+    LOG(ERROR) << StringPrintf("%s; NFA DM is busy to update power mode",
                                __func__);
     return (NFA_STATUS_FAILED);
   } else {
@@ -1197,10 +1195,10 @@ tNFC_STATUS NFA_RegVSCback(bool is_register, tNFA_VSC_CBACK* p_cback) {
   tNFA_DM_API_REG_VSC* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - is_register=%d", __func__, is_register);
+      << StringPrintf("%s; is_register=%d", __func__, is_register);
 
   if (p_cback == nullptr) {
-    LOG(ERROR) << StringPrintf("%s - requires a valid callback function",
+    LOG(ERROR) << StringPrintf("%s; requires a valid callback function",
                                __func__);
     return (NFA_STATUS_FAILED);
   }
@@ -1220,7 +1218,7 @@ tNFC_STATUS NFA_RegVSCback(bool is_register, tNFA_VSC_CBACK* p_cback) {
 }
 void NFA_RegRestartCback(tNFA_RESTART_CBACK* p_cback) {
   tNFA_DM_API_REG_RESTART* p_msg;
-  LOG(INFO) << StringPrintf("%s - Restart CB registering", __func__);
+  LOG(INFO) << StringPrintf("%s; Restart CB registering", __func__);
 
   p_msg = (tNFA_DM_API_REG_RESTART*)GKI_getbuf(sizeof(tNFA_DM_API_REG_RESTART));
   if (p_msg != nullptr) {
@@ -1254,7 +1252,7 @@ tNFA_STATUS NFA_SendVsCommand(uint8_t oid, uint8_t cmd_params_len,
   uint16_t size = sizeof(tNFA_DM_API_SEND_VSC) + cmd_params_len;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - oid=0x%x", __func__, oid);
+      << StringPrintf("%s; oid=0x%x", __func__, oid);
 
   p_msg = (tNFA_DM_API_SEND_VSC*)GKI_getbuf(size);
   if (p_msg != nullptr) {
@@ -1346,4 +1344,19 @@ void NFA_DisableDtamode(void) {
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s: enter", __func__);
   appl_dta_mode_flag = 0x0;
   nfa_dm_cb.eDtaMode = 0x00;
+}
+
+/*******************************************************************************
+**
+** Function:        NFA_SetNfcSecure
+**
+** Description:     Disable DTA Mode
+**
+** Returns:         none:
+**
+*******************************************************************************/
+void NFA_SetNfcSecure(bool status) {
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; status: %d", __func__, status);
+  nfa_dm_cb.is_nfc_secure = status;
 }

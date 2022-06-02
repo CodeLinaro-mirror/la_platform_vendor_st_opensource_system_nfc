@@ -19,6 +19,9 @@
 #define _DEBUG_NFCSNOOP_
 
 #include <stdint.h>
+
+#include <string>
+
 #include "nfc_target.h"
 #include "nfc_types.h"
 
@@ -47,4 +50,6 @@ void debug_nfcsnoop_dump(int fd);
 // capture the packet
 void nfcsnoop_capture(const NFC_HDR* packet, bool is_received);
 
+// store NCI log to file
+bool storeNfcSnoopLogs(std::string filepath, off_t maxFileSize);
 #endif /* _DEBUG_NFCSNOOP_ */

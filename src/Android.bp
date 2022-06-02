@@ -21,7 +21,6 @@ cc_library {
         "libcutils",
         "liblog",
         "libdl",
-        "libhardware",
         "libz",
         "libchrome",
         "libbase",
@@ -33,6 +32,9 @@ cc_library {
         "android.hardware.nfc@1.0",
         "android.hardware.nfc@1.1",
         "android.hardware.nfc@1.2",
+        // Add for AIDL
+        "android.hardware.nfc-V1-ndk",
+        "libbinder_ndk",
     ],
     static_libs: [
         "libstnfcutils",
@@ -97,5 +99,49 @@ cc_library {
     },
 
 }
+
+genrule {
+    name: "NfcGeneratedPackets_rust_st",
+    tools: [
+        "bluetooth_packetgen",
+    ],
+    cmd: "$(location bluetooth_packetgen) --include=vendor/st/nfc/system/nfc/src --out=$(genDir) $(in) --rust",
+    srcs: [
+        "nci_packets.pdl",
+    ],
+    out: [
+        "nci_packets.rs",
+    ],
+}
+
+rust_library {
+    name: "libnfc_packets_st",
+    defaults: ["st_nfc_rust_defaults"],
+    crate_name: "nfc_packets",
+    srcs: ["rust/packets/lib.rs", ":NfcGeneratedPackets_rust_st"],
+    host_supported: true,
+    proc_macros: ["libnum_derive"],
+    rustlibs: [
+        "libbytes",
+        "libnum_traits",
+        "libthiserror",
+        "liblog_rust",
+    ],
+}
+
+rust_test_host {
+    name: "libnfc_packets_test_st",
+    defaults: ["st_nfc_rust_defaults"],
+    srcs: ["rust/packets/lib.rs", ":NfcGeneratedPackets_rust_st"],
+    test_suites: ["general-tests"],
+    proc_macros: ["libnum_derive"],
+    rustlibs: [
+        "libbytes",
+        "libnum_traits",
+        "libthiserror",
+        "liblog_rust",
+    ],
+}
+
 
 // END system version

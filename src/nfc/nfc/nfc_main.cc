@@ -149,7 +149,7 @@ static std::string nfc_hal_event_name(uint8_t event) {
       return "HAL_NFC_RELEASE_CONTROL_EVT";
     case HAL_NFC_ERROR_EVT:
       return "HAL_NFC_ERROR_EVT";
-    case (uint32_t)NfcEvent::HCI_NETWORK_RESET:
+    case HAL_HCI_NETWORK_RESET:
       return "HCI_NETWORK_RESET";
     default:
       return "???? UNKNOWN EVENT";
@@ -272,7 +272,7 @@ void nfc_enabled(tNFC_STATUS nfc_status, NFC_HDR* p_init_rsp_msg) {
         evt_data.enable.hci_packet_size = p_cb->buff_size;
         evt_data.enable.hci_conn_credits = p_cb->init_credits;
         DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("%s - hci num_buf=%d buf_size=%d", __func__,
+            << StringPrintf("%s; hci num_buf=%d buf_size=%d", __func__,
                             p_cb->num_buff, p_cb->buff_size);
       } else {
         /*HCI n/w not enabled skip data buff size and data credit HCI conn */
@@ -321,8 +321,9 @@ void nfc_enabled(tNFC_STATUS nfc_status, NFC_HDR* p_init_rsp_msg) {
       memcpy(evt_data.enable.vs_interface, nfc_cb.vs_interface,
              NFC_NFCC_MAX_NUM_VS_INTERFACE);
     } else {
-      /* one byte is consumed in the top expression */
-      lremain -= sizeof(uint16_t) + NFC_NFCC_INFO_LEN;
+      /* For VERSION_UNKNOWN one byte is consumed in the top expression */
+      lremain -= sizeof(uint16_t) + NFC_NFCC_INFO_LEN +
+                 (nfc_cb.nci_version == NCI_VERSION_1_0 ? 1 : 0);
       if (lremain < 0) {
         nfc_status = NCI_STATUS_FAILED;
         goto plen_err;
@@ -363,7 +364,7 @@ void nfc_enabled(tNFC_STATUS nfc_status, NFC_HDR* p_init_rsp_msg) {
 *******************************************************************************/
 void nfc_set_state(tNFC_STATE nfc_state) {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - %d (%s)->%d (%s)", __func__, nfc_cb.nfc_state,
+      << StringPrintf("%s; %d (%s)->%d (%s)", __func__, nfc_cb.nfc_state,
                       nfc_state_name(nfc_cb.nfc_state).c_str(), nfc_state,
                       nfc_state_name(nfc_state).c_str());
   nfc_cb.nfc_state = nfc_state;
@@ -416,7 +417,7 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
   uint8_t* ps;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - HAL event=0x%x", __func__, p_msg->hal_evt);
+      << StringPrintf("%s; HAL event=0x%x", __func__, p_msg->hal_evt);
 
   switch (p_msg->hal_evt) {
     case HAL_NFC_OPEN_CPLT_EVT: /* only for failure case */
@@ -526,7 +527,7 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
           }
           break;
 
-        case (uint32_t)NfcEvent::HCI_NETWORK_RESET:
+        case HAL_HCI_NETWORK_RESET:
           break;
         default:
           break;
@@ -534,7 +535,7 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
       break;
 
     default:
-      LOG(ERROR) << StringPrintf("%s - unhandled event (0x%x).", __func__,
+      LOG(ERROR) << StringPrintf("%s; unhandled event (0x%x).", __func__,
                                  p_msg->hal_evt);
       break;
   }
@@ -591,7 +592,7 @@ void nfc_main_post_hal_evt(uint8_t hal_evt, tHAL_NFC_STATUS status) {
     p_msg->status = status;
     GKI_send_msg(NFC_TASK, NFC_MBOX_ID, p_msg);
   } else {
-    LOG(ERROR) << StringPrintf("%s - No buffer", __func__);
+    LOG(ERROR) << StringPrintf("%s; No buffer", __func__);
   }
 }
 
@@ -606,7 +607,7 @@ void nfc_main_post_hal_evt(uint8_t hal_evt, tHAL_NFC_STATUS status) {
 *******************************************************************************/
 static void nfc_main_hal_cback(uint8_t event, tHAL_NFC_STATUS status) {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfc_main_hal_cback event: %s(0x%x), status=%d",
+      << StringPrintf("%s; event: %s(0x%x), status=%d", __func__,
                       nfc_hal_event_name(event).c_str(), event, status);
 
   switch (event) {
@@ -631,13 +632,13 @@ static void nfc_main_hal_cback(uint8_t event, tHAL_NFC_STATUS status) {
     case HAL_NFC_REQUEST_CONTROL_EVT:
     case HAL_NFC_RELEASE_CONTROL_EVT:
     case HAL_NFC_ERROR_EVT:
-    case (uint32_t)NfcEvent::HCI_NETWORK_RESET:
+    case HAL_HCI_NETWORK_RESET:
       nfc_main_post_hal_evt(event, status);
       break;
 
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("nfc_main_hal_cback unhandled event %x", event);
+          << StringPrintf("%s; unhandled event %x", __func__, event);
       break;
   }
 }
@@ -671,14 +672,14 @@ static void nfc_main_hal_data_cback(uint16_t data_len, uint8_t* p_data) {
         (p_data[4] == 0x20)) {
       if (used_ratio > 80) {
         LOG(ERROR) << StringPrintf(
-            "%s - Less than 20%% free GKI buffers left in NFC_NCI_POOL_ID, "
+            "%s; Less than 20%% free GKI buffers left in NFC_NCI_POOL_ID, "
             "skipping FW NTF message to offload stack",
             __func__);
         nfc_cb.fw_log_overflow = true;
         return;
       } else if ((used_ratio < 20) && (nfc_cb.fw_log_overflow)) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - Overflow ended, restart processing FW logs, process dummy "
+            "%s; Overflow ended, restart processing FW logs, process dummy "
             "overflow",
             __func__);
         nfc_cb.fw_log_overflow = false;
@@ -698,7 +699,7 @@ static void nfc_main_hal_data_cback(uint16_t data_len, uint8_t* p_data) {
 
           GKI_send_msg(NFC_TASK, NFC_MBOX_SLOW_ID, p_msg);
         } else {
-          LOG(ERROR) << StringPrintf("%s - No buffer", __func__);
+          LOG(ERROR) << StringPrintf("%s; No buffer", __func__);
         }
 
       } else if (nfc_cb.fw_log_overflow) {
@@ -726,7 +727,7 @@ static void nfc_main_hal_data_cback(uint16_t data_len, uint8_t* p_data) {
       }
 
     } else {
-      LOG(ERROR) << StringPrintf("%s - No buffer", __func__);
+      LOG(ERROR) << StringPrintf("%s; No buffer", __func__);
     }
   }
 }
@@ -787,7 +788,7 @@ tNFC_STATUS NFC_Enable(tNFC_RESPONSE_CBACK* p_cback) {
 *******************************************************************************/
 void NFC_Disable() {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - nfc_state = %d", __func__, nfc_cb.nfc_state);
+      << StringPrintf("%s; nfc_state = %d", __func__, nfc_cb.nfc_state);
 
   if ((nfc_cb.nfc_state == NFC_STATE_NONE) ||
       (nfc_cb.nfc_state == NFC_STATE_NFCC_POWER_OFF_SLEEP)) {
@@ -833,6 +834,8 @@ void NFC_Init(tHAL_NFC_ENTRY* p_hal_entry_tbl) {
   nfc_cb.nci_ctrl_size = NCI_CTRL_INIT_SIZE;
   nfc_cb.reassembly = true;
   nfc_cb.nci_version = NCI_VERSION_UNKNOWN;
+  GKI_init_timer_list(&nfc_cb.timer_queue);
+  GKI_init_timer_list(&nfc_cb.quick_timer_queue);
   rw_init();
   ce_init();
   llcp_init();
@@ -919,7 +922,7 @@ tNFC_STATUS NFC_DiscoveryMap(uint8_t num, tNFC_DISCOVER_MAPS* p_maps,
   nfc_cb.p_discv_cback = p_cback;
   num_intf = 0;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - nci_interfaces supported by NFCC: 0x%x", __func__,
+      << StringPrintf("%s; nci_interfaces supported by NFCC: 0x%x", __func__,
                       nfc_cb.nci_interfaces);
 
   for (xx = 0; xx < NFC_NFCC_MAX_NUM_VS_INTERFACE + NCI_INTERFACE_MAX; xx++) {
@@ -934,7 +937,7 @@ tNFC_STATUS NFC_DiscoveryMap(uint8_t num, tNFC_DISCOVER_MAPS* p_maps,
           is_supported = true;
       }
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - [%d]: vs intf_type:0x%x is_supported:%d",
+          << StringPrintf("%s; [%d]: vs intf_type:0x%x is_supported:%d",
                           __func__, xx, p_maps[xx].intf_type, is_supported);
     } else {
       intf_mask = (1 << (p_maps[xx].intf_type));
@@ -942,14 +945,14 @@ tNFC_STATUS NFC_DiscoveryMap(uint8_t num, tNFC_DISCOVER_MAPS* p_maps,
         is_supported = true;
       }
       DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - [%d]: intf_type:%d intf_mask: 0x%x is_supported:%d", __func__,
+          "%s; [%d]: intf_type:%d intf_mask: 0x%x is_supported:%d", __func__,
           xx, p_maps[xx].intf_type, intf_mask, is_supported);
     }
     if (is_supported)
       memcpy(&max_maps[num_intf++], &p_maps[xx], sizeof(tNFC_DISCOVER_MAPS));
     else {
       LOG(WARNING) << StringPrintf(
-          "NFC_DiscoveryMap interface=0x%x is not supported by NFCC",
+          "%s; interface=0x%x is not supported by NFCC", __func__,
           p_maps[xx].intf_type);
     }
   }
@@ -980,9 +983,8 @@ tNFC_STATUS NFC_DiscoveryStart(uint8_t num_params,
   int params_size;
   tNFC_STATUS status = NFC_STATUS_NO_BUFFERS;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
   if (nfc_cb.p_disc_pending) {
-    LOG(ERROR) << StringPrintf("%s - There's pending NFC_DiscoveryStart",
+    LOG(ERROR) << StringPrintf("%s; There's pending NFC_DiscoveryStart",
                                __func__);
     status = NFC_STATUS_BUSY;
   } else {
@@ -1002,7 +1004,7 @@ tNFC_STATUS NFC_DiscoveryStart(uint8_t num_params,
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("NFC_DiscoveryStart status: 0x%x", status);
+      << StringPrintf("%s; status: 0x%x", __func__, status);
   return status;
 }
 
@@ -1221,7 +1223,7 @@ tNFC_STATUS NFC_Deactivate(tNFC_DEACT_TYPE deactivate_type) {
   tNFC_STATUS status = NFC_STATUS_OK;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "NFC_Deactivate %d (%s) deactivate_type:%d", nfc_cb.nfc_state,
+      "%s; %d (%s) deactivate_type:%d", __func__, nfc_cb.nfc_state,
       nfc_state_name(nfc_cb.nfc_state).c_str(), deactivate_type);
 
   if (nfc_cb.flags & NFC_FL_DISCOVER_PENDING) {
@@ -1239,7 +1241,7 @@ tNFC_STATUS NFC_Deactivate(tNFC_DEACT_TYPE deactivate_type) {
   if (nfc_cb.nfc_state == NFC_STATE_OPEN) {
     nfc_set_state(NFC_STATE_CLOSING);
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - act_protocol %d credits:%d/%d", __func__,
+        << StringPrintf("%s; act_protocol %d credits:%d/%d", __func__,
                         p_cb->act_protocol, p_cb->init_credits, p_cb->num_buff);
     if ((p_cb->act_protocol == NCI_PROTOCOL_NFC_DEP) && (p_cb->num_buff == 0)) {
       nfc_cb.flags |= NFC_FL_DEACTIVATING;
@@ -1340,7 +1342,7 @@ tNFC_STATUS NFC_UpdateRFCommParams(tNFC_RF_COMM_PARAMS* p_params) {
 *******************************************************************************/
 tNFC_STATUS NFC_SetPowerOffSleep(bool enable) {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - enable = %d", __func__, enable);
+      << StringPrintf("%s; enable = %d", __func__, enable);
 
   if ((enable == false) &&
       (nfc_cb.nfc_state == NFC_STATE_NFCC_POWER_OFF_SLEEP)) {
@@ -1359,7 +1361,7 @@ tNFC_STATUS NFC_SetPowerOffSleep(bool enable) {
     return NFC_STATUS_OK;
   }
 
-  LOG(ERROR) << StringPrintf("%s - invalid state = %d", __func__,
+  LOG(ERROR) << StringPrintf("%s; invalid state = %d", __func__,
                              nfc_cb.nfc_state);
   return NFC_STATUS_FAILED;
 }
@@ -1384,7 +1386,7 @@ tNFC_STATUS NFC_PowerCycleNFCC(void) {
     return NFC_STATUS_OK;
   }
 
-  LOG(ERROR) << StringPrintf("%s - invalid state = %d", __func__,
+  LOG(ERROR) << StringPrintf("%s; invalid state = %d", __func__,
                              nfc_cb.nfc_state);
   return NFC_STATUS_FAILED;
 }
@@ -1432,15 +1434,11 @@ tNFC_STATUS NFC_ISODEPNakPresCheck() {
 **
 *******************************************************************************/
 void NFC_SetStaticHciCback(tNFC_CONN_CBACK* p_cback) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s dest: %d", __func__, NCI_DEST_TYPE_NFCEE);
   tNFC_CONN_CB* p_cb = &nfc_cb.conn_cb[NFC_HCI_CONN_ID];
   tNFC_CONN evt_data;
 
   p_cb->p_cback = p_cback;
   if (p_cback && p_cb->buff_size && p_cb->num_buff) {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s dest: %d", __func__, NCI_DEST_TYPE_NFCEE);
     evt_data.conn_create.status = NFC_STATUS_OK;
     evt_data.conn_create.dest_type = NCI_DEST_TYPE_NFCEE;
     evt_data.conn_create.id = p_cb->id;

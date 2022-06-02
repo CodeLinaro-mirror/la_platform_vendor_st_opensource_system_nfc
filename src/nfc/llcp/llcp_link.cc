@@ -100,7 +100,7 @@ static void llcp_link_start_inactivity_timer(void) {
   if ((llcp_cb.lcb.inact_timer.in_use == false) &&
       (llcp_cb.lcb.inact_timeout > 0)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Start inactivity_timer: %d ms", __func__,
+        << StringPrintf("%s; Start inactivity_timer: %d ms", __func__,
                         llcp_cb.lcb.inact_timeout);
 
     nfc_start_quick_timer(&llcp_cb.lcb.inact_timer, NFC_TTYPE_LLCP_LINK_INACT,
@@ -121,7 +121,7 @@ static void llcp_link_start_inactivity_timer(void) {
 static void llcp_link_stop_inactivity_timer(void) {
   if (llcp_cb.lcb.inact_timer.in_use) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Stop inactivity_timer", __func__);
+        << StringPrintf("%s; Stop inactivity_timer", __func__);
 
     nfc_stop_quick_timer(&llcp_cb.lcb.inact_timer);
   }
@@ -181,7 +181,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
 
   /* The Length Reduction values LRi and LRt MUST be 11b. (254bytes) */
   if (p_config->max_payload_size != LLCP_NCI_MAX_PAYL_SIZE) {
-    LOG(WARNING) << StringPrintf("%s - max payload size (%d) must be %d bytes",
+    LOG(WARNING) << StringPrintf("%s; max payload size (%d) must be %d bytes",
                                  __func__, p_config->max_payload_size,
                                  LLCP_NCI_MAX_PAYL_SIZE);
   }
@@ -190,7 +190,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
    * activation */
   if (llcp_link_parse_gen_bytes(p_config->gen_bytes_len,
                                 p_config->p_gen_bytes) == false) {
-    LOG(ERROR) << StringPrintf("%s - Failed to parse general bytes", __func__);
+    LOG(ERROR) << StringPrintf("%s; Failed to parse general bytes", __func__);
     /* For LLCP DTA test, In case of bad magic bytes normal p2p communication is
      * expected,but in case of wrong magic bytes in ATR_REQ, LLC layer will be
      * disconnected but P2P connection is expected to be in connected state
@@ -218,7 +218,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
   if ((p_config->is_initiator) &&
       (llcp_link_rwt[p_config->waiting_time] > llcp_cb.lcb.peer_lto)) {
     LOG(WARNING) << StringPrintf(
-        "%s - WT (%d, %dms) must be less than or equal to "
+        "%s; WT (%d, %dms) must be less than or equal to "
         "LTO (%dms)",
         __func__, p_config->waiting_time, llcp_link_rwt[p_config->waiting_time],
         llcp_cb.lcb.peer_lto);
@@ -232,7 +232,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
   }
   /* LLCP version number agreement */
   if (llcp_link_version_agreement() == false) {
-    LOG(ERROR) << StringPrintf("%s - Failed to agree version", __func__);
+    LOG(ERROR) << StringPrintf("%s; Failed to agree version", __func__);
     (*llcp_cb.lcb.p_link_cback)(LLCP_LINK_ACTIVATION_FAILED_EVT,
                                 LLCP_LINK_VERSION_FAILED);
 
@@ -263,7 +263,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
   */
   if (llcp_cb.lcb.is_initiator) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Connected as Initiator", __func__);
+        << StringPrintf("%s; Connected as Initiator", __func__);
 
     llcp_cb.lcb.inact_timeout = llcp_cb.lcb.inact_timeout_init;
     llcp_cb.lcb.symm_state = LLCP_LINK_SYMM_LOCAL_XMIT_NEXT;
@@ -279,7 +279,7 @@ tLLCP_STATUS llcp_link_activate(tLLCP_ACTIVATE_CONFIG* p_config) {
     }
   } else {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Connected as Target", __func__);
+        << StringPrintf("%s; Connected as Target", __func__);
     llcp_cb.lcb.inact_timeout = llcp_cb.lcb.inact_timeout_target;
     llcp_cb.lcb.symm_state = LLCP_LINK_SYMM_REMOTE_XMIT_NEXT;
 
@@ -348,7 +348,7 @@ void llcp_link_process_link_timeout(void) {
         (llcp_cb.lcb.symm_state == LLCP_LINK_SYMM_LOCAL_XMIT_NEXT)) {
       /* upper layer doesn't have anything to send */
       DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - LEVT_TIMEOUT in state of "
+          "%s; LEVT_TIMEOUT in state of "
           "LLCP_LINK_SYMM_LOCAL_XMIT_NEXT",
           __func__);
       llcp_link_send_SYMM();
@@ -362,7 +362,7 @@ void llcp_link_process_link_timeout(void) {
       }
     } else {
       LOG(ERROR) << StringPrintf(
-          "%s - LEVT_TIMEOUT in state of "
+          "%s; LEVT_TIMEOUT in state of "
           "LLCP_LINK_SYMM_REMOTE_XMIT_NEXT",
           __func__);
       llcp_link_deactivate(LLCP_LINK_TIMEOUT);
@@ -389,7 +389,7 @@ void llcp_link_deactivate(uint8_t reason) {
   tLLCP_APP_CB* p_app_cb;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - reason = 0x%x", __func__, reason);
+      << StringPrintf("%s; reason = 0x%x", __func__, reason);
 
   /* Release any held buffers in signaling PDU queue */
   while (llcp_cb.lcb.sig_xmit_q.p_first)
@@ -460,7 +460,7 @@ void llcp_link_deactivate(uint8_t reason) {
 
     /* Wait until DISC is sent to peer */
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Wait until DISC is sent to peer", __func__);
+        << StringPrintf("%s; Wait until DISC is sent to peer", __func__);
 
     llcp_cb.lcb.link_state = LLCP_LINK_STATE_DEACTIVATING;
 
@@ -486,7 +486,7 @@ void llcp_link_deactivate(uint8_t reason) {
 
     /* Wait for remote response to resume SYMM exchanges */
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Wait until response from peer", __func__);
+        << StringPrintf("%s; Wait until response from peer", __func__);
     llcp_cb.lcb.link_state = LLCP_LINK_STATE_DEACTIVATING;
     llcp_cb.lcb.link_deact_reason = reason;
     return;
@@ -552,7 +552,7 @@ static bool llcp_link_version_agreement(void) {
 
   if (peer_major_version < LLCP_MIN_MAJOR_VERSION) {
     LOG(ERROR) << StringPrintf(
-        "%s - unsupported peer version number. Peer "
+        "%s; unsupported peer version number. Peer "
         "Major Version:%d",
         __func__, peer_major_version);
     return false;
@@ -575,7 +575,7 @@ static bool llcp_link_version_agreement(void) {
     }
 
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - local version:%d.%d, remote version:%d.%d, agreed version:%d.%d",
+        "%s; local version:%d.%d, remote version:%d.%d, agreed version:%d.%d",
         __func__, LLCP_VERSION_MAJOR, LLCP_VERSION_MINOR, peer_major_version,
         peer_minor_version, llcp_cb.lcb.agreed_major_version,
         llcp_cb.lcb.agreed_minor_version);
@@ -639,7 +639,7 @@ static void llcp_link_check_congestion(void) {
     llcp_cb.overall_tx_congested = true;
 
     LOG(WARNING) << StringPrintf(
-        "%s - overall tx congestion start: total_tx_ui_pdu=%d, "
+        "%s; overall tx congestion start: total_tx_ui_pdu=%d, "
         "total_tx_i_pdu=%d",
         __func__, llcp_cb.total_tx_ui_pdu, llcp_cb.total_tx_i_pdu);
 
@@ -660,7 +660,7 @@ static void llcp_link_check_congestion(void) {
           p_app_cb->is_ui_tx_congested = true;
 
           LOG(WARNING) << StringPrintf(
-              "%s - Logical link (SAP=0x%X) congestion start: count=%d",
+              "%s; Logical link (SAP=0x%X) congestion start: count=%d",
               __func__, sap, p_app_cb->ui_xmit_q.count);
 
           data.congest.local_sap = sap;
@@ -679,7 +679,7 @@ static void llcp_link_check_congestion(void) {
         llcp_cb.dlcb[idx].is_tx_congested = true;
 
         LOG(WARNING) << StringPrintf(
-            "%s - Data link (SSAP:DSAP=0x%X:0x%X) congestion start: count=%d",
+            "%s; Data link (SSAP:DSAP=0x%X:0x%X) congestion start: count=%d",
             __func__, llcp_cb.dlcb[idx].local_sap, llcp_cb.dlcb[idx].remote_sap,
             llcp_cb.dlcb[idx].i_xmit_q.count);
 
@@ -715,7 +715,7 @@ static void llcp_link_check_uncongested(void) {
       llcp_cb.overall_tx_congested = false;
 
       LOG(WARNING) << StringPrintf(
-          "%s - overall tx congestion end: total_tx_ui_pdu=%d, "
+          "%s; overall tx congestion end: total_tx_ui_pdu=%d, "
           "total_tx_i_pdu=%d",
           __func__, llcp_cb.total_tx_ui_pdu, llcp_cb.total_tx_i_pdu);
     } else {
@@ -752,7 +752,7 @@ static void llcp_link_check_uncongested(void) {
           p_app_cb->is_ui_tx_congested = false;
 
           DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-              "%s - Logical link (SAP=0x%X) congestion end: count=%d", __func__,
+              "%s; Logical link (SAP=0x%X) congestion end: count=%d", __func__,
               sap, p_app_cb->ui_xmit_q.count);
 
           data.congest.local_sap = sap;
@@ -798,7 +798,7 @@ static void llcp_link_check_uncongested(void) {
 
       if (llcp_cb.dlcb[idx].remote_busy == false) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - Data link (SSAP:DSAP=0x%X:0x%X) congestion end: count=%d",
+            "%s; Data link (SSAP:DSAP=0x%X:0x%X) congestion end: count=%d",
             __func__, llcp_cb.dlcb[idx].local_sap, llcp_cb.dlcb[idx].remote_sap,
             llcp_cb.dlcb[idx].i_xmit_q.count);
 
@@ -902,7 +902,7 @@ void llcp_link_check_send_data(void) {
   if ((llcp_cb.lcb.symm_state == LLCP_LINK_SYMM_LOCAL_XMIT_NEXT) ||
       (llcp_cb.lcb.link_state == LLCP_LINK_STATE_DEACTIVATING)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - in state of "
+        "%s; in state of "
         "LLCP_LINK_SYMM_LOCAL_XMIT_NEXT",
         __func__);
 
@@ -1000,9 +1000,8 @@ static void llcp_link_proc_ui_pdu(uint8_t local_sap, uint8_t remote_sap,
   /* if application is registered and expecting UI PDU on logical data link */
   if ((p_app_cb) && (p_app_cb->p_app_cback) &&
       (p_app_cb->link_type & LLCP_LINK_TYPE_LOGICAL_DATA_LINK)) {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Local SAP:0x%x, Remote SAP:0x%x", __func__,
-                        local_sap, remote_sap);
+    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+        "%s; Local SAP:0x%x, Remote SAP:0x%x", __func__, local_sap, remote_sap);
 
     /* if this is not from AGF PDU */
     if (p_msg) {
@@ -1065,7 +1064,7 @@ static void llcp_link_proc_ui_pdu(uint8_t local_sap, uint8_t remote_sap,
           p_msg->len = LLCP_PDU_AGF_LEN_SIZE + ui_pdu_length;
           p_msg->layer_specific = 0;
         } else {
-          LOG(ERROR) << StringPrintf("%s - out of buffer", __func__);
+          LOG(ERROR) << StringPrintf("%s; out of buffer", __func__);
         }
       }
 
@@ -1078,7 +1077,7 @@ static void llcp_link_proc_ui_pdu(uint8_t local_sap, uint8_t remote_sap,
 
     if (p_app_cb->ui_rx_q.count > llcp_cb.ll_rx_congest_start) {
       LOG(WARNING) << StringPrintf(
-          "%s - SAP:0x%x, rx link is congested (%d), "
+          "%s; SAP:0x%x, rx link is congested (%d), "
           "discard oldest UI PDU",
           __func__, local_sap, p_app_cb->ui_rx_q.count);
 
@@ -1094,7 +1093,7 @@ static void llcp_link_proc_ui_pdu(uint8_t local_sap, uint8_t remote_sap,
       (*p_app_cb->p_app_cback)(&data);
     }
   } else {
-    LOG(ERROR) << StringPrintf("%s - Unregistered SAP:0x%x", __func__,
+    LOG(ERROR) << StringPrintf("%s; Unregistered SAP:0x%x", __func__,
                                local_sap);
 
     if (p_msg) {
@@ -1132,7 +1131,8 @@ static void llcp_link_proc_agf_pdu(NFC_HDR* p_agf) {
     if (agf_length > LLCP_PDU_AGF_LEN_SIZE) {
       BE_STREAM_TO_UINT16(pdu_length, p);
       if (pdu_length < LLCP_PDU_HEADER_SIZE) {
-        LOG(ERROR) << StringPrintf("Received invalid encapsulated PDU");
+        LOG(ERROR) << StringPrintf("%s;Received invalid encapsulated PDU",
+                                   __func__);
         break;
       }
       agf_length -= LLCP_PDU_AGF_LEN_SIZE;
@@ -1151,7 +1151,7 @@ static void llcp_link_proc_agf_pdu(NFC_HDR* p_agf) {
 
   if (agf_length != 0 || pdu_num < 2) {
     android_errorWriteLog(0x534e4554, "116791157");
-    LOG(ERROR) << StringPrintf("%s - Received invalid AGF PDU", __func__);
+    LOG(ERROR) << StringPrintf("%s; Received invalid AGF PDU", __func__);
     GKI_freebuf(p_agf);
     return;
   }
@@ -1177,7 +1177,7 @@ static void llcp_link_proc_agf_pdu(NFC_HDR* p_agf) {
     ssap = LLCP_GET_SSAP(pdu_hdr);
 
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Rx DSAP:0x%x, PTYPE:%s (0x%x), SSAP:0x%x "
+        "%s; Rx DSAP:0x%x, PTYPE:%s (0x%x), SSAP:0x%x "
         "in AGF",
         __func__, dsap, llcp_pdu_type(ptype).c_str(), ptype, ssap);
 
@@ -1187,12 +1187,12 @@ static void llcp_link_proc_agf_pdu(NFC_HDR* p_agf) {
       llcp_link_deactivate(LLCP_LINK_REMOTE_INITIATED);
       return;
     } else if (ptype == LLCP_PDU_AGF_TYPE) {
-      LOG(ERROR) << StringPrintf("AGF PDU shall not be in AGF");
+      LOG(ERROR) << StringPrintf("%s; AGF PDU shall not be in AGF", __func__);
     } else if (ptype == LLCP_PDU_SYMM_TYPE) {
-      LOG(ERROR) << StringPrintf("%s - SYMM PDU exchange shall not be in AGF",
+      LOG(ERROR) << StringPrintf("%s; SYMM PDU exchange shall not be in AGF",
                                  __func__);
     } else if (ptype == LLCP_PDU_PAX_TYPE) {
-      LOG(ERROR) << StringPrintf("%s - PAX PDU exchange shall not be used",
+      LOG(ERROR) << StringPrintf("%s; PAX PDU exchange shall not be used",
                                  __func__);
     } else if (ptype == LLCP_PDU_SNL_TYPE) {
       llcp_sdp_proc_snl((uint16_t)(pdu_length - LLCP_PDU_HEADER_SIZE), p_info);
@@ -1231,7 +1231,7 @@ static void llcp_link_proc_rx_pdu(uint8_t dsap, uint8_t ptype, uint8_t ssap,
 
   switch (ptype) {
     case LLCP_PDU_PAX_TYPE:
-      LOG(ERROR) << StringPrintf("%s - PAX PDU exchange shall not be used",
+      LOG(ERROR) << StringPrintf("%s; PAX PDU exchange shall not be used",
                                  __func__);
       break;
 
@@ -1329,9 +1329,8 @@ static void llcp_link_proc_rx_data(NFC_HDR* p_msg) {
        * while in DEACTIVATING state */
       if (llcp_cb.lcb.link_state != LLCP_LINK_STATE_DEACTIVATING) {
         if (p_msg->len < LLCP_PDU_HEADER_SIZE) {
-          LOG(ERROR) << StringPrintf(
-              "%s - Received too small PDU: got %d bytes", __func__,
-              p_msg->len);
+          LOG(ERROR) << StringPrintf("%s; Received too small PDU: got %d bytes",
+                                     __func__, p_msg->len);
           frame_error = true;
         } else {
           p = (uint8_t*)(p_msg + 1) + p_msg->offset;
@@ -1349,7 +1348,7 @@ static void llcp_link_proc_rx_data(NFC_HDR* p_msg) {
                   p_msg->len - LLCP_PDU_HEADER_SIZE - LLCP_SEQUENCE_SIZE;
             } else {
               LOG(ERROR) << StringPrintf(
-                  "%s - Received I/RR/RNR PDU without sequence", __func__);
+                  "%s; Received I/RR/RNR PDU without sequence", __func__);
               frame_error = true;
             }
           } else {
@@ -1359,7 +1358,7 @@ static void llcp_link_proc_rx_data(NFC_HDR* p_msg) {
           /* check if length of information is bigger than link MIU */
           if ((!frame_error) && (info_length > llcp_cb.lcb.local_link_miu)) {
             LOG(ERROR) << StringPrintf(
-                "%s - Received exceeding MIU (%d): got %d bytes SDU", __func__,
+                "%s; Received exceeding MIU (%d): got %d bytes SDU", __func__,
                 llcp_cb.lcb.local_link_miu, info_length);
 
             frame_error = true;
@@ -1369,14 +1368,14 @@ static void llcp_link_proc_rx_data(NFC_HDR* p_msg) {
             }
           } else {
             DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-                "%s - DSAP:0x%x, PTYPE:%s (0x%x), "
+                "%s; DSAP:0x%x, PTYPE:%s (0x%x), "
                 "SSAP:0x%x",
                 __func__, dsap, llcp_pdu_type(ptype).c_str(), ptype, ssap);
 
             if (ptype == LLCP_PDU_SYMM_TYPE) {
               if (info_length > 0) {
                 LOG(ERROR) << StringPrintf(
-                    "%s - Received extra data (%d bytes) in SYMM PDU", __func__,
+                    "%s; Received extra data (%d bytes) in SYMM PDU", __func__,
                     info_length);
                 frame_error = true;
               }
@@ -1418,7 +1417,7 @@ static void llcp_link_proc_rx_data(NFC_HDR* p_msg) {
 
   } else {
     LOG(ERROR) << StringPrintf(
-        "%s - Received PDU in state of SYMM_MUST_XMIT_NEXT", __func__);
+        "%s; Received PDU in state of SYMM_MUST_XMIT_NEXT", __func__);
   }
 
   if (free_buffer) GKI_freebuf(p_msg);
@@ -1605,7 +1604,7 @@ static NFC_HDR* llcp_link_build_next_pdu(NFC_HDR* p_pdu) {
           GKI_freebuf(p_msg);
           p_msg = p_agf;
         } else {
-          LOG(ERROR) << StringPrintf("%s - Out of buffer", __func__);
+          LOG(ERROR) << StringPrintf("%s; Out of buffer", __func__);
           return p_msg;
         }
       } else {
@@ -1619,7 +1618,7 @@ static NFC_HDR* llcp_link_build_next_pdu(NFC_HDR* p_pdu) {
       /* Get a next PDU from link manager or data links */
       p_next_pdu = llcp_link_get_next_pdu(false, &next_pdu_length);
       if (p_next_pdu == nullptr) {
-        LOG(ERROR) << StringPrintf("%s - No next PDU", __func__);
+        LOG(ERROR) << StringPrintf("%s; No next PDU", __func__);
         return p_msg;
       }
       p = (uint8_t*)(p_agf + 1) + p_agf->offset + p_agf->len;

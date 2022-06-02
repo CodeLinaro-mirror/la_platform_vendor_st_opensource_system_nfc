@@ -556,6 +556,7 @@ typedef struct {
   bool custom_config;
   tNFC_DEACT_TYPE listen_deact_cmd_type;
   bool is_already_disc;
+  bool is_nfc_secure;
   uint8_t deactivate_cmd_retry_count; /*number of times the deactivation cmd
                                          sent in case of error scenerio */
 
@@ -692,6 +693,7 @@ bool nfa_dm_is_raw_frame_session(void);
 bool nfa_dm_is_p2p_paused(void);
 
 void nfa_dm_get_tech_route_block(uint8_t* listen_techmask, bool* enable);
+bool nfa_dm_get_nfc_secure();
 
 #if (NFC_NFCEE_INCLUDED == FALSE)
 #define nfa_ee_get_tech_route(ps, ha) \

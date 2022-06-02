@@ -30,10 +30,12 @@
 /*****************************************************************************
 **  Constants and data types
 *****************************************************************************/
-/* the number of tNFA_EE_ECBs (for NFCEEs and DH) */
-#define NFA_EE_NUM_ECBS (NFA_EE_MAX_EE_SUPPORTED + 1)
+/* the number of tNFA_EE_ECBs (for NFCEEs and DH) + Empty aid ECB */
+#define NFA_EE_NUM_ECBS (NFA_EE_MAX_EE_SUPPORTED + 2)
 /* The index for DH in nfa_ee_cb.ee_cb[] */
 #define NFA_EE_CB_4_DH NFA_EE_MAX_EE_SUPPORTED
+/* The index for Empty aid in nfa_ee_cb.ee_cb[] */
+#define NFA_EE_EMPTY_AID_ECB (NFA_EE_CB_4_DH + 1)
 #define NFA_EE_INVALID 0xFF
 /* only A, B, F, Bprime are supported by UICC now */
 #define NFA_EE_MAX_TECH_ROUTE 4
@@ -65,7 +67,6 @@ enum {
   NFA_EE_API_FORCE_ROUTING_EVT,
   NFA_EE_API_STOP_FORCE_ROUTING_EVT,
   NFA_EE_API_CLEAR_ROUTING_TABLE_EVT,
-  NFA_EE_API_DEFAULT_AID_ROUTE_EVT,
   NFA_EE_API_PWR_AND_LINK_CTRL_EVT,
   NFA_EE_NCI_DISC_RSP_EVT,
   NFA_EE_NCI_DISC_NTF_EVT,
@@ -115,8 +116,9 @@ typedef uint8_t tNFA_EE_CONN_ST;
 
 // Max in ST solution:
 // Technology A/B/F reserved: 5*3 = 15
-// Protocol ISODEP/NFCDEP reserved: 5*2 = 10, T3T not inserted as SC inserted
-#define NFA_EE_MAX_PROTO_TECH_EXT_ROUTE_LEN 25
+// Protocol ISODEP/ISO-DEP blocked/NFCDEP reserved: 5*3 = 15, T3T not inserted
+// as SC inserted
+#define NFA_EE_MAX_PROTO_TECH_EXT_ROUTE_LEN 30
 
 #define NFA_EE_SYSTEM_CODE_LEN 02
 #define NFA_EE_SYSTEM_CODE_TLV_SIZE 06
@@ -213,13 +215,14 @@ typedef struct {
   uint8_t ee_power_supply_status;         /* power supply of NFCEE*/
   tNFA_EE_ECB_FLAGS ecb_flags;            /* the flags of this control block */
   tNFA_EE_INTERFACE use_interface; /* NFCEE interface used for the connection */
-  tNFA_PROTOCOL_MASK la_protocol;  /* Listen A protocol    */
-  tNFA_PROTOCOL_MASK lb_protocol;  /* Listen B protocol    */
-  tNFA_PROTOCOL_MASK lf_protocol;  /* Listen F protocol    */
-  tNFA_PROTOCOL_MASK lbp_protocol; /* Listen B' protocol   */
-  uint8_t size_mask_proto; /* the size for protocol routing */
-  uint8_t size_mask_tech;  /* the size for technology routing */
-  uint16_t size_aid;       /* the size for aid routing */
+  tNFA_NFC_PROTOCOL la_protocol;   /* Listen A protocol    */
+  tNFA_NFC_PROTOCOL lb_protocol;   /* Listen B protocol    */
+  tNFA_NFC_PROTOCOL lf_protocol;   /* Listen F protocol    */
+  tNFA_NFC_PROTOCOL lbp_protocol;  /* Listen B' protocol   */
+  uint8_t size_mask_proto;         /* the size for protocol routing */
+  uint8_t size_mask_tech;          /* the size for technology routing */
+  uint16_t size_aid;               /* the size for aid routing */
+  uint8_t size_dh_added_mask_proto; /* the size for protocol routing */
   /*System Code Based Routing Variables*/
   uint8_t sys_code_cfg[NFA_EE_MAX_SYSTEM_CODE_ENTRIES * NFA_EE_SYSTEM_CODE_LEN];
   uint8_t sys_code_pwr_cfg[NFA_EE_MAX_SYSTEM_CODE_ENTRIES];
@@ -362,16 +365,6 @@ typedef struct {
 typedef struct {
   NFC_HDR hdr;
   tNFA_EE_ECB* p_cb;
-  uint8_t nfcee_id;
-  uint8_t aid_len;
-  uint8_t* p_aid;
-  tNFA_EE_PWR_STATE power_state;
-  uint8_t aidInfo;
-} tNFA_EE_API_DEFAULT_AID_ROUTE;
-
-typedef struct {
-  NFC_HDR hdr;
-  tNFA_EE_ECB* p_cb;
   bool clear_sc;
 } tNFA_EE_API_CLEAR_ROUTING_TABLE;
 
@@ -466,7 +459,6 @@ typedef union {
   tNFA_EE_API_SEND_DATA send_data;
   tNFA_EE_API_DISCONNECT disconnect;
   tNFA_EE_API_FORCE_ROUTING force_routing;
-  tNFA_EE_API_DEFAULT_AID_ROUTE default_aid_route;
   tNFA_EE_API_CLEAR_ROUTING_TABLE clear_routing_table;
   tNFA_EE_API_PWR_AND_LINK_CTRL pwr_and_link_ctrl;
   tNFA_EE_NCI_DISC_RSP disc_rsp;
@@ -551,8 +543,6 @@ typedef struct {
   uint8_t route_block_control; /* controls route block feature   */
   bool isDiscoveryStopped;     /* discovery status                  */
   bool forced_routing_on_dh;
-  uint8_t default_aid_route;
-  uint8_t default_aid_power_state;
 } tNFA_EE_CB;
 
 /* Order of Routing entries in Routing Table */
@@ -612,7 +602,6 @@ void nfa_ee_api_disconnect(tNFA_EE_MSG* p_data);
 void nfa_ee_api_force_routing(tNFA_EE_MSG* p_data);
 void nfa_ee_api_stop_force_routing(tNFA_EE_MSG* p_data);
 void nfa_ee_api_clear_routing_table(tNFA_EE_MSG* p_data);
-void nfa_ee_api_default_aid_routing(tNFA_EE_MSG* p_data);
 void nfa_ee_api_pwr_and_link_ctrl(tNFA_EE_MSG* p_data);
 void nfa_ee_report_disc_done(bool notify_sys);
 void nfa_ee_nci_disc_rsp(tNFA_EE_MSG* p_data);

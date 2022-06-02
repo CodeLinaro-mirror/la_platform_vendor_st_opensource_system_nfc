@@ -45,6 +45,8 @@
 using android::base::StringPrintf;
 
 extern bool nfc_debug_enabled;
+extern bool nfc_nci_reset_keep_cfg_enabled;
+extern uint8_t nfc_nci_reset_type;
 
 /*******************************************************************************
 **
@@ -61,7 +63,7 @@ void nfc_start_timer(TIMER_LIST_ENT* p_tle, uint16_t type, uint32_t timeout) {
   NFC_HDR* p_msg;
 
   /* if timer list is currently empty, start periodic GKI timer */
-  if (nfc_cb.timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.timer_queue)) {
     /* if timer starts on other than NFC task (scritp wrapper) */
     if (GKI_get_taskid() != NFC_TASK) {
       /* post event to start timer in NFC task */
@@ -111,8 +113,9 @@ void nfc_process_timer_evt(void) {
 
   GKI_update_timer_list(&nfc_cb.timer_queue, 1);
 
-  while ((nfc_cb.timer_queue.p_first) && (!nfc_cb.timer_queue.p_first->ticks)) {
-    p_tle = nfc_cb.timer_queue.p_first;
+  while (!GKI_timer_list_empty(&nfc_cb.timer_queue) &&
+         !GKI_timer_list_first(&nfc_cb.timer_queue)->ticks) {
+    p_tle = GKI_timer_list_first(&nfc_cb.timer_queue);
     GKI_remove_from_timer_list(&nfc_cb.timer_queue, p_tle);
 
     switch (p_tle->event) {
@@ -132,17 +135,15 @@ void nfc_process_timer_evt(void) {
         break;
 
       default:
-        DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("nfc_process_timer_evt: timer:0x%p event (0x%04x)",
-                            p_tle, p_tle->event);
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "nfc_process_timer_evt: unhandled timer event (0x%04x)",
-            p_tle->event);
+            "%s; timer:0x%p event (0x%04x)", __func__, p_tle, p_tle->event);
+        DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+            "%s; unhandled timer event (0x%04x)", __func__, p_tle->event);
     }
   }
 
   /* if timer list is empty stop periodic GKI timer */
-  if (nfc_cb.timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.timer_queue)) {
     GKI_stop_timer(NFC_TIMER_ID);
   }
 }
@@ -160,7 +161,7 @@ void nfc_stop_timer(TIMER_LIST_ENT* p_tle) {
   GKI_remove_from_timer_list(&nfc_cb.timer_queue, p_tle);
 
   /* if timer list is empty stop periodic GKI timer */
-  if (nfc_cb.timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.timer_queue)) {
     GKI_stop_timer(NFC_TIMER_ID);
   }
 }
@@ -183,7 +184,7 @@ void nfc_start_quick_timer(TIMER_LIST_ENT* p_tle, uint16_t type,
   NFC_HDR* p_msg;
 
   /* if timer list is currently empty, start periodic GKI timer */
-  if (nfc_cb.quick_timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.quick_timer_queue)) {
     /* if timer starts on other than NFC task (scritp wrapper) */
     if (GKI_get_taskid() != NFC_TASK) {
       /* post event to start timer in NFC task */
@@ -221,7 +222,7 @@ void nfc_stop_quick_timer(TIMER_LIST_ENT* p_tle) {
   GKI_remove_from_timer_list(&nfc_cb.quick_timer_queue, p_tle);
 
   /* if timer list is empty stop periodic GKI timer */
-  if (nfc_cb.quick_timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.quick_timer_queue)) {
     GKI_stop_timer(NFC_QUICK_TIMER_ID);
   }
 }
@@ -240,9 +241,10 @@ void nfc_process_quick_timer_evt(void) {
 
   GKI_update_timer_list(&nfc_cb.quick_timer_queue, 1);
 
-  while ((nfc_cb.quick_timer_queue.p_first) &&
-         (!nfc_cb.quick_timer_queue.p_first->ticks)) {
-    p_tle = nfc_cb.quick_timer_queue.p_first;
+  while (!GKI_timer_list_empty(&nfc_cb.quick_timer_queue) &&
+         (!GKI_timer_list_first(&nfc_cb.quick_timer_queue)->ticks)) {
+    p_tle = GKI_timer_list_first(&nfc_cb.quick_timer_queue);
+
     GKI_remove_from_timer_list(&nfc_cb.quick_timer_queue, p_tle);
 
     switch (p_tle->event) {
@@ -288,14 +290,13 @@ void nfc_process_quick_timer_evt(void) {
 #endif
       default:
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "nfc_process_quick_timer_evt: unhandled timer event (0x%04x)",
-            p_tle->event);
+            "%s; unhandled timer event (0x%04x)", __func__, p_tle->event);
         break;
     }
   }
 
   /* if timer list is empty stop periodic GKI timer */
-  if (nfc_cb.quick_timer_queue.p_first == nullptr) {
+  if (GKI_timer_list_empty(&nfc_cb.quick_timer_queue)) {
     GKI_stop_timer(NFC_QUICK_TIMER_ID);
   }
 }
@@ -361,7 +362,8 @@ uint32_t nfc_task(__attribute__((unused)) uint32_t arg) {
   /* Initialize the nfc control block */
   memset(&nfc_cb, 0, sizeof(tNFC_CB));
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("NFC_TASK started.");
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; NFC_TASK started", __func__);
 
   /* main loop */
   while (true) {
@@ -372,11 +374,26 @@ uint32_t nfc_task(__attribute__((unused)) uint32_t arg) {
     /* Handle NFC_TASK_EVT_TRANSPORT_READY from NFC HAL */
     if (event & NFC_TASK_EVT_TRANSPORT_READY) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("NFC_TASK got NFC_TASK_EVT_TRANSPORT_READY.");
+          << StringPrintf("%s; NFC_TASK_EVT_TRANSPORT_READY", __func__);
 
       /* Reset the NFC controller. */
       nfc_set_state(NFC_STATE_CORE_INIT);
-      nci_snd_core_reset(NCI_RESET_TYPE_RESET_CFG);
+
+      /* Reset NCI configurations base on NAME_NCI_RESET_TYPE setting */
+      if (nfc_nci_reset_type == 0x02) {
+        /* 0x02, keep configurations. */
+        nci_snd_core_reset(NCI_RESET_TYPE_KEEP_CFG);
+        nfc_nci_reset_keep_cfg_enabled = true;
+      } else if (nfc_nci_reset_type == 0x01 &&
+                 !nfc_nci_reset_keep_cfg_enabled) {
+        /* 0x01, reset configurations only once every boot. */
+        nci_snd_core_reset(NCI_RESET_TYPE_KEEP_CFG);
+        nfc_nci_reset_keep_cfg_enabled = true;
+      } else {
+        /* Default, reset configurations every time*/
+        nci_snd_core_reset(NCI_RESET_TYPE_RESET_CFG);
+        nfc_nci_reset_keep_cfg_enabled = false;
+      }
     }
 
     /* Process all incoming NCI messages */
@@ -411,8 +428,9 @@ uint32_t nfc_task(__attribute__((unused)) uint32_t arg) {
             break;
 
           default:
-            DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-                "nfc_task: unhandle mbox message, event=%04x", p_msg->event);
+            DLOG_IF(INFO, nfc_debug_enabled)
+                << StringPrintf("%s; unhandle mbox message, event=%04x",
+                                __func__, p_msg->event);
             break;
         }
 
@@ -443,7 +461,7 @@ uint32_t nfc_task(__attribute__((unused)) uint32_t arg) {
     }
   }
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("nfc_task terminated");
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s; terminated", __func__);
 
   GKI_exit_task(GKI_get_taskid());
   return 0;

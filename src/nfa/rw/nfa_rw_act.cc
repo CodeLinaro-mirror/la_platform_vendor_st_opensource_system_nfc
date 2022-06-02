@@ -93,7 +93,7 @@ static void nfa_rw_store_ndef_rx_buf(tRW_DATA* p_rw_data) {
            p_rw_data->data.p_data->len);
     nfa_rw_cb.ndef_rd_offset += p_rw_data->data.p_data->len;
   } else {
-    LOG(ERROR) << StringPrintf("Exceed ndef_cur_size error");
+    LOG(ERROR) << StringPrintf("%s; Exceed ndef_cur_size error", __func__);
     android_errorWriteLog(0x534e4554, "123583388");
   }
 
@@ -117,10 +117,9 @@ static void nfa_rw_send_data_to_upper(tRW_DATA* p_rw_data) {
       (p_rw_data->data.p_data == nullptr))
     return;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_rw_send_data_to_upper: Len [0x%X] Status [%s]",
-                      p_rw_data->data.p_data->len,
-                      NFC_GetStatusName(p_rw_data->data.status).c_str());
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+      "%s; Len [0x%X] Status [%s]", __func__, p_rw_data->data.p_data->len,
+      NFC_GetStatusName(p_rw_data->data.status).c_str());
 
   /* Notify conn cback of NFA_DATA_EVT */
   conn_evt_data.data.status = p_rw_data->data.status;
@@ -179,7 +178,7 @@ static void nfa_rw_check_start_presence_check_timer(
   if (nfa_rw_cb.flags & NFA_RW_FL_NOT_EXCL_RF_MODE) {
     if (presence_check_start_delay) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Starting presence check timer...", __func__);
+          << StringPrintf("%s; Starting presence check timer...", __func__);
       nfa_sys_start_timer(&nfa_rw_cb.tle, NFA_RW_PRESENCE_CHECK_TICK_EVT,
                           presence_check_start_delay);
     } else {
@@ -201,7 +200,7 @@ static void nfa_rw_check_start_presence_check_timer(
 void nfa_rw_stop_presence_check_timer(void) {
   nfa_sys_stop_timer(&nfa_rw_cb.tle);
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - Stopped presence check timer (if started)", __func__);
+      "%s; Stopped presence check timer (if started)", __func__);
 }
 
 /*******************************************************************************
@@ -217,7 +216,7 @@ static void nfa_rw_handle_ndef_detect(tRW_DATA* p_rw_data) {
   tNFA_CONN_EVT_DATA conn_evt_data;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - NDEF Detection completed: cur_size=%i, max_size=%i, flags=0x%x",
+      "%s; NDEF Detection completed: cur_size=%i, max_size=%i, flags=0x%x",
       __func__, p_rw_data->ndef.cur_size, p_rw_data->ndef.max_size,
       p_rw_data->ndef.flags);
 
@@ -345,7 +344,7 @@ static void nfa_rw_handle_tlv_detect(tRW_DATA* p_rw_data) {
   /* Check if TLV detection succeeded */
   if (p_rw_data->tlv.status == NFC_STATUS_OK) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - TLV Detection succeeded: num_bytes=%i", __func__,
+        << StringPrintf("%s; TLV Detection succeeded: num_bytes=%i", __func__,
                         p_rw_data->tlv.num_bytes);
 
     /* Store tlv properties */
@@ -405,12 +404,13 @@ void nfa_rw_handle_sleep_wakeup_rsp(tNFC_STATUS status) {
       (nfa_rw_cb.protocol == NFC_PROTOCOL_T2T) &&
       (nfa_rw_cb.pa_sel_res == NFC_SEL_RES_NFC_FORUM_T2T)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "nfa_rw_handle_sleep_wakeup_rsp; Attempt to wake up Type 2 tag from "
-        "HALT State is complete");
+        "%s; Attempt to wake up Type 2 tag from "
+        "HALT State is complete",
+        __func__);
     if (status == NFC_STATUS_OK) {
       /* Type 2 Tag is wakeup from HALT state */
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "nfa_rw_handle_sleep_wakeup_rsp; Handle the NACK rsp received now");
+      DLOG_IF(INFO, nfc_debug_enabled)
+          << StringPrintf("%s; Handle the NACK rsp received now", __func__);
       /* Initialize control block */
       activate_params.protocol = nfa_rw_cb.protocol;
       activate_params.rf_tech_param.param.pa.sel_rsp = nfa_rw_cb.pa_sel_res;
@@ -420,7 +420,7 @@ void nfa_rw_handle_sleep_wakeup_rsp(tNFC_STATUS status) {
       if ((RW_SetActivatedTagType(&activate_params, nfa_rw_cback)) !=
           NFC_STATUS_OK) {
         /* Log error (stay in NFA_RW_ST_ACTIVATED state until deactivation) */
-        LOG(ERROR) << StringPrintf("%s - RW_SetActivatedTagType failed.",
+        LOG(ERROR) << StringPrintf("%s; RW_SetActivatedTagType failed.",
                                    __func__);
         if (nfa_rw_cb.halt_event == RW_T2T_READ_CPLT_EVT) {
           if (nfa_rw_cb.rw_data.data.p_data)
@@ -453,13 +453,13 @@ void nfa_rw_handle_sleep_wakeup_rsp(tNFC_STATUS status) {
      * mode) then deactivate the link if sleep wakeup failed */
     if ((nfa_rw_cb.flags & NFA_RW_FL_NOT_EXCL_RF_MODE) &&
         (status != NFC_STATUS_OK)) {
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - Sleep wakeup failed. Deactivating...", __func__);
+      DLOG_IF(INFO, nfc_debug_enabled)
+          << StringPrintf("%s; Sleep wakeup failed. Deactivating...", __func__);
       nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_DISCOVERY);
     }
   } else {
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "nfa_rw_handle_sleep_wakeup_rsp; Legacy presence check performed");
+    DLOG_IF(INFO, nfc_debug_enabled)
+        << StringPrintf("%s; Legacy presence check performed", __func__);
     /* Legacy presence check performed */
     nfa_rw_handle_presence_check_rsp(status);
   }
@@ -487,7 +487,7 @@ void nfa_rw_handle_presence_check_rsp(tNFC_STATUS status) {
   if ((status == NFA_STATUS_RF_UNEXPECTED_DATA) ||
       (status == NFA_STATUS_RF_PROTOCOL_ERR)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - status %x, consider card present", __func__, status);
+        "%s; status %x, consider card present", __func__, status);
     status = NFA_STATUS_OK;
     // NFA_STATUS_RF_FRAME_CORRUPTED, go as is to upper layer for 3 retries
   }
@@ -524,7 +524,7 @@ void nfa_rw_handle_presence_check_rsp(tNFC_STATUS status) {
          command now (if tag is still present) */
       else if (status == NFC_STATUS_OK) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - Performing deferred operation after presence check...",
+            "%s; Performing deferred operation after presence check...",
             __func__);
         p_pending_msg = (NFC_HDR*)nfa_rw_cb.p_pending_msg;
         nfa_rw_cb.p_pending_msg = nullptr;
@@ -540,7 +540,7 @@ void nfa_rw_handle_presence_check_rsp(tNFC_STATUS status) {
     /* Auto-presence check failed. Deactivate */
     if (status != NFC_STATUS_OK) {
       DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - Auto presence check failed. Deactivating...", __func__);
+          "%s; Auto presence check failed. Deactivating...", __func__);
       nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_DISCOVERY);
     }
   }
@@ -552,7 +552,7 @@ void nfa_rw_handle_presence_check_rsp(tNFC_STATUS status) {
       if ((nfa_rw_cb.pres_check_iso_dep_nak == true) &&
           (nfa_rw_cb.pres_check_iso_dep_nak_err_cnt <= 3)) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - ISO_DEP_NAK presence check failed, try up to 3 times "
+            "%s; ISO_DEP_NAK presence check failed, try up to 3 times "
             "(attempt nb #%d)",
             __func__, nfa_rw_cb.pres_check_iso_dep_nak_err_cnt);
         //              status = NFC_STATUS_OK;
@@ -583,20 +583,20 @@ void nfa_rw_handle_presence_check_rsp(tNFC_STATUS status) {
           ((nfa_rw_cb.pres_check_iso_dep_nak_count == 1) ||
            (nfa_rw_cb.pres_check_iso_dep_nak_err_cnt <= 3))) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - ISO_DEP_NAK first presence check failed, do not deactivate",
+            "%s; ISO_DEP_NAK first presence check failed, do not deactivate",
             __func__);
         rw_t4t_handle_isodep_nak_fallback();
         return;
       } else if ((nfa_rw_cb.pres_check_tag == true) &&
                  ((++nfa_rw_cb.pres_check_tag_err_count) <= 3)) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - presence check failed, try up to 3 times (attempt nb #%d)",
+            "%s; presence check failed, try up to 3 times (attempt nb #%d)",
             __func__, nfa_rw_cb.pres_check_tag_err_count);
 
         return;
       }
       DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - Presence check failed. Deactivating...", __func__);
+          "%s; Presence check failed. Deactivating...", __func__);
       nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_DISCOVERY);
     }
   }
@@ -790,16 +790,22 @@ static void nfa_rw_handle_t1t_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 *******************************************************************************/
 static void nfa_rw_handle_t2t_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
   tNFA_CONN_EVT_DATA conn_evt_data;
-
+  uint8_t data_slp_req[] = {0x50, 0x00};
   conn_evt_data.status = p_rw_data->status;
 
   if (p_rw_data->status == NFC_STATUS_REJECTED) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Waking the tag first before handling the "
+        "%s; Waking the tag first before handling the "
         "response!",
         __func__);
     /* Received NACK. Let DM wakeup the tag first (by putting tag to sleep and
      * then waking it up) */
+    // Needed to not allocate buffer that will never be freed
+    if (!(nfa_rw_cb.flags & NFA_RW_FL_API_BUSY)) {
+      NFA_SendRawFrame(data_slp_req, sizeof(data_slp_req), 0);
+      usleep(4000);
+    }
+
     p_rw_data->status = nfa_dm_disc_sleep_wakeup();
     if (p_rw_data->status == NFC_STATUS_OK) {
       nfa_rw_cb.halt_event = event;
@@ -1061,7 +1067,7 @@ static void nfa_rw_handle_t3t_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Unhandled RW event 0x%X", __func__, event);
+          << StringPrintf("%s; Unhandled RW event 0x%X", __func__, event);
       break;
   }
 }
@@ -1194,7 +1200,7 @@ static void nfa_rw_handle_t4t_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Unhandled RW event 0x%X", __func__, event);
+          << StringPrintf("%s; Unhandled RW event 0x%X", __func__, event);
       break;
   }
 }
@@ -1468,7 +1474,7 @@ static void nfa_rw_handle_i93_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Unhandled RW event 0x%X", __func__, event);
+          << StringPrintf("%s; Unhandled RW event 0x%X", __func__, event);
       break;
   }
 }
@@ -1487,7 +1493,7 @@ static void nfa_rw_handle_mfc_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
   conn_evt_data.status = p_rw_data->status;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_rw_handle_mfc_evt() event = 0x%X", event);
+      << StringPrintf("%s; event = 0x%X", __func__, event);
 
   if (p_rw_data->status == NFC_STATUS_REJECTED) {
     /* Received NACK. Let DM wakeup the tag first (by putting tag to sleep and
@@ -1574,7 +1580,7 @@ static void nfa_rw_handle_mfc_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("; Unhandled RW event 0x%X", event);
+          << StringPrintf("%s; Unhandled RW event 0x%X", __func__, event);
   }
 }
 
@@ -1593,7 +1599,7 @@ static void nfa_rw_handle_ci_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 
   conn_evt_data.status = p_rw_data->status;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_rw_handle_ci_evt() event = 0x%X", event);
+      << StringPrintf("%s; event = 0x%X", __func__, event);
 
   if (p_rw_data->status == NFC_STATUS_REJECTED) {
     /* Received NACK. Let DM wakeup the tag first (by putting tag to sleep and
@@ -1644,7 +1650,7 @@ static void nfa_rw_handle_ci_evt(tRW_EVENT event, tRW_DATA* p_rw_data) {
 *******************************************************************************/
 static void nfa_rw_cback(tRW_EVENT event, tRW_DATA* p_rw_data) {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_rw_cback: event=0x%02x", event);
+      << StringPrintf("%s; event=0x%02x", __func__, event);
 
   /* Call appropriate event handler for tag type */
   if (event < RW_T1T_MAX_EVT) {
@@ -1665,12 +1671,10 @@ static void nfa_rw_cback(tRW_EVENT event, tRW_DATA* p_rw_data) {
   } else if (event < RW_MFC_MAX_EVT) {
     /* Handle Mifare Classic tag events */
     nfa_rw_handle_mfc_evt(event, p_rw_data);
-  }
-  /* NCI 2.0 - Begin */
-  else if (event < RW_CI_MAX_EVT) {
+  } else if (event < RW_CI_MAX_EVT) {
     nfa_rw_handle_ci_evt(event, p_rw_data);
   } else {
-    LOG(ERROR) << StringPrintf("nfa_rw_cback: unhandled event=0x%02x", event);
+    LOG(ERROR) << StringPrintf("%s; unhandled event=0x%02x", __func__, event);
   }
 }
 
@@ -1728,7 +1732,7 @@ static tNFC_STATUS nfa_rw_start_ndef_read(void) {
   /* Handle zero length NDEF message */
   if (nfa_rw_cb.ndef_cur_size == 0) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - NDEF message is zero-length", __func__);
+        << StringPrintf("%s; NDEF message is zero-length", __func__);
 
     /* Send zero-lengh NDEF message to ndef callback */
     nfa_dm_ndef_handle_message(NFA_STATUS_OK, nullptr, 0);
@@ -1746,7 +1750,7 @@ static tNFC_STATUS nfa_rw_start_ndef_read(void) {
   nfa_rw_cb.p_ndef_buf = (uint8_t*)nfa_mem_co_alloc(nfa_rw_cb.ndef_cur_size);
   if (nfa_rw_cb.p_ndef_buf == nullptr) {
     LOG(ERROR) << StringPrintf(
-        "%s - Unable to allocate a buffer for reading NDEF (size=%i)", __func__,
+        "%s; Unable to allocate a buffer for reading NDEF (size=%i)", __func__,
         nfa_rw_cb.ndef_cur_size);
 
     /* Command complete - perform cleanup, notify app */
@@ -1827,13 +1831,13 @@ static tNFC_STATUS nfa_rw_start_ndef_write(void) {
   if (nfa_rw_cb.flags & NFA_RW_FL_TAG_IS_READONLY) {
     /* error: ndef tag is read-only */
     status = NFC_STATUS_FAILED;
-    LOG(ERROR) << StringPrintf("%s - Unable to write NDEF. Tag is read-only",
+    LOG(ERROR) << StringPrintf("%s; Unable to write NDEF. Tag is read-only",
                                __func__);
   } else if (nfa_rw_cb.ndef_max_size < nfa_rw_cb.ndef_wr_len) {
     /* error: ndef tag size is too small */
     status = NFC_STATUS_BUFFER_FULL;
     LOG(ERROR) << StringPrintf(
-        "%s - Unable to write NDEF. Tag maxsize=%i, request write size=%i",
+        "%s; Unable to write NDEF. Tag maxsize=%i, request write size=%i",
         __func__, nfa_rw_cb.ndef_max_size, nfa_rw_cb.ndef_wr_len);
   } else {
     if (NFC_PROTOCOL_T1T == protocol) {
@@ -1929,7 +1933,7 @@ static bool nfa_rw_write_ndef(tNFA_RW_MSG* p_data) {
                                    p_data->op_req.params.write_ndef.len, false);
   if (ndef_status != NDEF_OK) {
     LOG(ERROR) << StringPrintf(
-        "%s - Invalid NDEF message. NDEF_MsgValidate returned %i", __func__,
+        "%s; Invalid NDEF message. NDEF_MsgValidate returned %i", __func__,
         ndef_status);
 
     /* Command complete - perform cleanup, notify app */
@@ -2127,7 +2131,7 @@ bool nfa_rw_presence_check_tick(__attribute__((unused)) tNFA_RW_MSG* p_data) {
   nfa_rw_cb.cur_op = NFA_RW_OP_PRESENCE_CHECK;
   nfa_rw_cb.flags |= NFA_RW_FL_AUTO_PRESENCE_CHECK_BUSY;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - Auto-presence check starting...", __func__);
+      << StringPrintf("%s; Auto-presence check starting...", __func__);
 
   /* Perform presence check */
   nfa_rw_presence_check(nullptr);
@@ -2682,7 +2686,7 @@ static bool nfa_rw_i93_command(tNFA_RW_MSG* p_data) {
     case NFA_RW_OP_I93_SET_ADDR_MODE:
       i93_command = I93_CMD_SET_ADDR_MODE;
       DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - T5T addressing mode (0: addressed, "
+          "%s; T5T addressing mode (0: addressed, "
           "1: non-addressed) is %d",
           __func__, p_data->op_req.params.i93_cmd.addr_mode);
 
@@ -2731,7 +2735,7 @@ static void nfa_rw_raw_mode_data_cback(__attribute__((unused)) uint8_t conn_id,
   tNFA_CONN_EVT_DATA evt_data;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - event = 0x%X", __func__, event);
+      << StringPrintf("%s; event = 0x%X", __func__, event);
 
   if ((event == NFC_DATA_CEVT) &&
       ((p_data->data.status == NFC_STATUS_OK) ||
@@ -2748,15 +2752,15 @@ static void nfa_rw_raw_mode_data_cback(__attribute__((unused)) uint8_t conn_id,
       GKI_freebuf(p_msg);
     } else {
       LOG(ERROR) << StringPrintf(
-          "received NFC_DATA_CEVT with NULL data pointer");
+          "%s; received NFC_DATA_CEVT with NULL data pointer", __func__);
     }
   } else if (event == NFC_DEACTIVATE_CEVT) {
     NFC_SetStaticRfCback(nullptr);
   }
   else {
     if (event == NFC_DATA_CEVT)
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "nfa_rw_raw_mode_data_cback(): status = 0x%X", p_data->data.status);
+      DLOG_IF(INFO, nfc_debug_enabled)
+          << StringPrintf("%s; status = 0x%X", __func__, p_data->data.status);
     if (event == NFC_ERROR_CEVT &&
         (nfa_dm_cb.flags & NFA_DM_FLAGS_EXCL_RF_ACTIVE) != 0) {
       evt_data.data.p_data = (uint8_t*)NULL;
@@ -2794,7 +2798,7 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
       nfa_dm_cb.p_activate_ntf = nullptr;
     }
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Type 2 tag wake up from HALT State", __func__);
+        << StringPrintf("%s; Type 2 tag wake up from HALT State", __func__);
     return true;
   }
 
@@ -2833,7 +2837,7 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
     if ((nfa_rw_cb.protocol == NFC_PROTOCOL_UNKNOWN) &&
         (nfa_rw_cb.activated_tech_mode == NFC_DISCOVERY_TYPE_POLL_B)) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("nfa_rw_activate_ntf() - Chinese ID Card protocol");
+          << StringPrintf("%s; Chinese ID Card protocol", __func__);
       nfa_rw_cb.protocol = NFA_PROTOCOL_CI;
     } else if ((p_activate_params->protocol != NFA_PROTOCOL_T1T) &&
                (p_activate_params->protocol != NFA_PROTOCOL_T2T) &&
@@ -2864,7 +2868,7 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
       && (nfa_rw_cb.protocol != NFA_PROTOCOL_CI)
   ) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("nfa_rw_activate_ntf() - Protocol not supported");
+        << StringPrintf("%s; Protocol not supported", __func__);
     /* Notify upper layer of NFA_ACTIVATED_EVT if needed, and start presence
      * check timer */
     /* Set data callback (pass all incoming data to upper layer using
@@ -2881,7 +2885,7 @@ bool nfa_rw_activate_ntf(tNFA_RW_MSG* p_data) {
   if ((RW_SetActivatedTagType(p_activate_params, nfa_rw_cback)) !=
       NFC_STATUS_OK) {
     /* Log error (stay in NFA_RW_ST_ACTIVATED state until deactivation) */
-    LOG(ERROR) << StringPrintf("%s - RW_SetActivatedTagType failed.", __func__);
+    LOG(ERROR) << StringPrintf("%s; RW_SetActivatedTagType failed.", __func__);
     return true;
   }
 
@@ -3089,7 +3093,7 @@ bool nfa_rw_handle_op_req(tNFA_RW_MSG* p_data) {
 
   /* Check if activated */
   if (!(nfa_rw_cb.flags & NFA_RW_FL_ACTIVATED)) {
-    LOG(ERROR) << StringPrintf("nfa_rw_handle_op_req: not activated");
+    LOG(ERROR) << StringPrintf("%s; not activated", __func__);
     return (nfa_rw_op_req_while_inactive(p_data));
   }
   /* Check if currently busy with another API call */
@@ -3101,7 +3105,7 @@ bool nfa_rw_handle_op_req(tNFA_RW_MSG* p_data) {
     /* Cache the command (will be handled once auto-presence check is completed)
      */
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Deferring operation %i until after auto-presence check is "
+        "%s; Deferring operation %i until after auto-presence check is "
         "completed",
         __func__, p_data->op_req.op);
     nfa_rw_cb.p_pending_msg = p_data;
@@ -3110,7 +3114,7 @@ bool nfa_rw_handle_op_req(tNFA_RW_MSG* p_data) {
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_rw_handle_op_req: op=0x%02x", p_data->op_req.op);
+      << StringPrintf("%s; op=0x%02x", __func__, p_data->op_req.op);
 
   nfa_rw_cb.flags |= NFA_RW_FL_API_BUSY;
 
@@ -3216,7 +3220,7 @@ bool nfa_rw_handle_op_req(tNFA_RW_MSG* p_data) {
         nfa_rw_cb.skip_dyn_locks = true;
       }
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Skip reading of dynamic lock bytes: %d",
+          << StringPrintf("%s; Skip reading of dynamic lock bytes: %d",
                           __func__, nfa_rw_cb.skip_dyn_locks);
 
       /* Command complete - perform cleanup, notify app */
@@ -3264,14 +3268,14 @@ bool nfa_rw_handle_op_req(tNFA_RW_MSG* p_data) {
       break;
 
     case NFA_RW_OP_CI_ATTRIB: {
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "nfa_rw_handle_op_req: Sending ATTRIB - nfcid0[0]=0x%02x",
-          p_data->op_req.params.ci_param.nfcid0[0]);
+      DLOG_IF(INFO, nfc_debug_enabled)
+          << StringPrintf("%s; Sending ATTRIB - nfcid0[0]=0x%02x", __func__,
+                          p_data->op_req.params.ci_param.nfcid0[0]);
       RW_CiSendAttrib(p_data->op_req.params.ci_param.nfcid0);
     } break;
     default:
-      LOG(ERROR) << StringPrintf(
-          "nfa_rw_handle_op_req: unhandled operation: %i", p_data->op_req.op);
+      LOG(ERROR) << StringPrintf("%s; unhandled operation: %i", __func__,
+                                 p_data->op_req.op);
       break;
   }
 
@@ -3293,7 +3297,7 @@ static bool nfa_rw_op_req_while_busy(tNFA_RW_MSG* p_data) {
   tNFA_CONN_EVT_DATA conn_evt_data;
   uint8_t event;
 
-  LOG(ERROR) << StringPrintf("nfa_rw_op_req_while_busy: unable to handle API");
+  LOG(ERROR) << StringPrintf("%s; unable to handle API", __func__);
 
   /* Return appropriate event for requested API, with status=BUSY */
   conn_evt_data.status = NFA_STATUS_BUSY;
@@ -3375,8 +3379,7 @@ static bool nfa_rw_op_req_while_inactive(tNFA_RW_MSG* p_data) {
   tNFA_CONN_EVT_DATA conn_evt_data;
   uint8_t event;
 
-  LOG(ERROR) << StringPrintf(
-      "nfa_rw_op_req_while_inactive: unable to handle API");
+  LOG(ERROR) << StringPrintf("%s; unable to handle API", __func__);
 
   /* Return appropriate event for requested API, with status=REJECTED */
   conn_evt_data.status = NFA_STATUS_REJECTED;

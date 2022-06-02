@@ -340,10 +340,11 @@ typedef struct {
 
 /* the data type associated with NFC_CE_GET_ROUTING_REVT */
 typedef struct {
-  tNFC_STATUS status; /* The event status                 */
-  uint8_t nfcee_id;   /* NFCEE ID                         */
-  uint8_t num_tlvs;   /* number of TLVs                   */
-  uint8_t tlv_size;   /* the total len of all TLVs        */
+  tNFC_STATUS status;     /* The event status                 */
+  uint8_t nfcee_id;       /* NFCEE ID                         */
+  uint8_t num_tlvs;       /* number of TLVs                   */
+  uint8_t tlv_size;       /* the total len of all TLVs        */
+  uint8_t qualifier_type; /* qualifier type */
   uint8_t param_tlvs[NFC_MAX_EE_TLV_SIZE]; /* the TLVs         */
 } tNFC_GET_ROUTING_REVT;
 

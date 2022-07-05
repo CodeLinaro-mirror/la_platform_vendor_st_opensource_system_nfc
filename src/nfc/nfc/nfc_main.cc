@@ -14,6 +14,11 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  *
+ *  Changes from Qualcomm Innovation Center are provided under the following license:
+ *
+ *  Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+ *  SPDX-License-Identifier: BSD-3-Clause-Clear
+ *
  ******************************************************************************/
 
 /******************************************************************************
@@ -37,6 +42,8 @@
 #include "nci_hmsgs.h"
 #include "nfc_int.h"
 #include "rw_int.h"
+
+#define HAL_NFC_STATUS_SECURE_ZONE 0xA
 
 #if (NFC_RW_ONLY == FALSE)
 
@@ -64,6 +71,7 @@ extern bool nfc_debug_enabled;
 ** Declarations
 ****************************************************************************/
 tNFC_CB nfc_cb;
+bool nfc_sec_flag;
 
 #if (NFC_RW_ONLY == FALSE)
 #define NFC_NUM_INTERFACE_MAP 3
@@ -339,9 +347,11 @@ void nfc_enabled(tNFC_STATUS nfc_status, NFC_HDR* p_init_rsp_msg) {
   else {
   plen_err:
       nfc_free_conn_cb(p_cb);
-
+      if(nfc_sec_flag && (nfc_cb.nfc_state == NFC_STATE_W4_HAL_OPEN)) {
+        nfc_set_state(NFC_STATE_NONE);
+      }
       /* if NFCC didn't respond to CORE_RESET or CORE_INIT */
-      if (nfc_cb.nfc_state == NFC_STATE_W4_HAL_OPEN ||
+      else if (nfc_cb.nfc_state == NFC_STATE_W4_HAL_OPEN ||
           nfc_cb.nfc_state == NFC_STATE_CORE_INIT) {
         /* report status after closing HAL */
         nfc_cb.p_hal->close();
@@ -421,6 +431,10 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
 
   switch (p_msg->hal_evt) {
     case HAL_NFC_OPEN_CPLT_EVT: /* only for failure case */
+      if(p_msg->status == HAL_NFC_STATUS_SECURE_ZONE)
+        nfc_sec_flag = true;
+      else
+        nfc_sec_flag = false;
       nfc_enabled(NFC_STATUS_FAILED, nullptr);
       break;
 

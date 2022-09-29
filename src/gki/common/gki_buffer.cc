@@ -17,6 +17,7 @@
  ******************************************************************************/
 #include <android-base/stringprintf.h>
 #include <base/logging.h>
+#include <log/log.h>
 #include "gki_int.h"
 
 #if (GKI_NUM_TOTAL_BUF_POOLS > 16)
@@ -258,8 +259,9 @@ void* GKI_getbuf(uint16_t size) {
   FREE_QUEUE_T* Q;
 
 #if defined(DYN_ALLOC) || defined(FUZZING_BUILD_MODE_UNSAFE_FOR_PRODUCTION)
-  if (size == 0) {
-    LOG(ERROR) << StringPrintf("getbuf: Size is zero");
+  if (size == 0 || size > (USHRT_MAX - 3)) {
+    LOG(ERROR) << StringPrintf("getbuf: Requested size(%d) is invalid", size);
+    android_errorWriteLog(0x534e4554, "205729183");
 #ifndef DYN_ALLOC
     abort();
 #else
@@ -301,10 +303,6 @@ void* GKI_getbuf(uint16_t size) {
   Q = &gki_cb.com.freeq[p_hdr->q_id];
   if (++Q->cur_cnt > Q->max_cnt) Q->max_cnt = Q->cur_cnt;
   GKI_enable();
-
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s %p %d:%d", __func__, ((uint8_t*)p_hdr + BUFFER_HDR_SIZE), Q->cur_cnt,
-      Q->max_cnt);
   UNUSED(gki_alloc_free_queue);
   return (void*)((uint8_t*)p_hdr + BUFFER_HDR_SIZE);
 #else
@@ -338,14 +336,14 @@ void* GKI_getbuf(uint16_t size) {
     Q = &p_cb->freeq[p_cb->pool_list[i]];
     if (Q->cur_cnt < Q->total) {
       if (Q->p_first == nullptr && gki_alloc_free_queue(i) != true) {
-        LOG(ERROR) << StringPrintf("out of buffer");
+        LOG(ERROR) << StringPrintf("%s; out of buffer", __func__);
         GKI_enable();
         return nullptr;
       }
 
       if (Q->p_first == nullptr) {
         /* gki_alloc_free_queue() failed to alloc memory */
-        LOG(ERROR) << StringPrintf("fail alloc free queue");
+        LOG(ERROR) << StringPrintf("%s; fail alloc free queue", __func__);
         GKI_enable();
         return nullptr;
       }
@@ -368,7 +366,7 @@ void* GKI_getbuf(uint16_t size) {
     }
   }
 
-  LOG(ERROR) << StringPrintf("unable to allocate buffer!!!!!");
+  LOG(ERROR) << StringPrintf("%s; unable to allocate buffer!!!!!", __func__);
 
   GKI_enable();
 
@@ -440,7 +438,7 @@ void* GKI_getpoolbuf(uint8_t pool_id) {
 
     if (Q->p_first == nullptr) {
       /* gki_alloc_free_queue() failed to alloc memory */
-      LOG(ERROR) << StringPrintf("fail alloc free queue");
+      LOG(ERROR) << StringPrintf("%s; fail alloc free queue", __func__);
       return nullptr;
     }
 
@@ -582,7 +580,7 @@ bool gki_chk_buf_damage(void* p_buf) {
 
   if (*magic == MAGIC_NO) return false;
 
-  LOG(ERROR) << StringPrintf("%s 0x%x %p", __func__, *magic, p_buf);
+  LOG(ERROR) << StringPrintf("%s; 0x%x %p", __func__, *magic, p_buf);
   return true;
 
 #else
@@ -1358,6 +1356,12 @@ uint16_t GKI_get_pool_bufsize(uint8_t pool_id) {
 uint16_t GKI_poolutilization(uint8_t pool_id) {
   FREE_QUEUE_T* Q;
 
+#if (defined(ST21NFC) && defined(DYN_ALLOC))
+  UNUSED(pool_id);
+  Q = &gki_cb.com.freeq[0];
+  return (Q->max_cnt * 100) / (GKI_BUF0_MAX + GKI_BUF1_MAX + GKI_BUF2_MAX +
+                               GKI_BUF3_MAX + GKI_BUF4_MAX);
+#else
   if (pool_id >= GKI_NUM_TOTAL_BUF_POOLS) return (100);
 
   Q = &gki_cb.com.freeq[pool_id];
@@ -1365,4 +1369,5 @@ uint16_t GKI_poolutilization(uint8_t pool_id) {
   if (Q->total == 0) return (100);
 
   return ((Q->cur_cnt * 100) / Q->total);
+#endif
 }

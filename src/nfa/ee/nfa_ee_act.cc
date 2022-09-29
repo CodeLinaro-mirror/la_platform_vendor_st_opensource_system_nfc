@@ -21,16 +21,17 @@
  *  This file contains the action functions for NFA-EE
  *
  ******************************************************************************/
-#include <string.h>
-
 #include <android-base/stringprintf.h>
 #include <base/logging.h>
+#include <string.h>
 
+#include "include/debug_lmrt.h"
 #include "nfa_api.h"
 #include "nfa_dm_int.h"
 #include "nfa_ee_int.h"
 #include "nfa_hci_int.h"
 #include "nfc_config.h"
+#include "nfc_int.h"
 
 #include <statslog.h>
 #include "metrics.h"
@@ -66,6 +67,10 @@ const uint8_t nfa_ee_tech_list[NFA_EE_NUM_TECH] = {
 static void add_route_tech_proto_tlv(uint8_t** pp, uint8_t tlv_type,
                                      uint8_t nfcee_id, uint8_t pwr_cfg,
                                      uint8_t tech_proto) {
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; nfcee_id: 0x%x, pwr_cfg: 0x%x, tech_proto: 0x%x",
+                      __func__, nfcee_id, pwr_cfg, tech_proto);
+
   *(*pp)++ = tlv_type;
   *(*pp)++ = 3;
   *(*pp)++ = nfcee_id;
@@ -89,6 +94,10 @@ static void add_route_aid_tlv(uint8_t** pp, uint8_t* pa, uint8_t nfcee_id,
 static void add_route_sys_code_tlv(uint8_t** p_buff, uint8_t* p_sys_code_cfg,
                                    uint8_t sys_code_rt_loc,
                                    uint8_t sys_code_pwr_cfg) {
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; nfcee_id: 0x%x, pwr_cfg: 0x%x", __func__,
+                      sys_code_rt_loc, sys_code_pwr_cfg);
+
   *(*p_buff)++ = NFC_ROUTE_TAG_SYSCODE | nfa_ee_cb.route_block_control;
   *(*p_buff)++ = NFA_EE_SYSTEM_CODE_LEN + 2;
   *(*p_buff)++ = sys_code_rt_loc;
@@ -129,7 +138,7 @@ static void nfa_ee_trace_aid(std::string p_str, uint8_t id, uint8_t aid_len,
 
   buff[0] = 0;
   if (aid_len > NFA_MAX_AID_LEN) {
-    LOG(ERROR) << StringPrintf("%s - aid_len: %d exceeds max(%d)", __func__,
+    LOG(ERROR) << StringPrintf("%s; aid_len: %d exceeds max(%d)", __func__,
                                aid_len, NFA_MAX_AID_LEN);
     len = NFA_MAX_AID_LEN;
   }
@@ -138,7 +147,7 @@ static void nfa_ee_trace_aid(std::string p_str, uint8_t id, uint8_t aid_len,
     p++;
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - %s id:0x%x len=%d aid:%s", __func__, p_str.c_str(),
+      << StringPrintf("%s; %s id:0x%x len=%d aid:%s", __func__, p_str.c_str(),
                       id, aid_len, buff);
 }
 
@@ -201,18 +210,16 @@ static void nfa_ee_update_route_size(tNFA_EE_ECB* p_cb) {
         power_cfg |= NCI_ROUTE_PWR_STATE_SCREEN_OFF_LOCK();
     }
 
-    // NFC-DEP must route to HOST
-    if (power_cfg ||
-        (p_cb->nfcee_id == NFC_DH_ID &&
-         nfa_ee_proto_mask_list[xx] == NFA_PROTOCOL_MASK_NFC_DEP)) {
+    // NFC-DEP will be handled elsewhere
+    if (power_cfg) {
       /* 5 = 1 (tag) + 1 (len) + 1(nfcee_id) + 1(power cfg) + 1 (protocol) */
       p_cb->size_mask_proto += 5;
     }
   }
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_update_route_size nfcee_id:0x%x size_mask_proto:%d "
+      "%s; nfcee_id:0x%x size_mask_proto:%d "
       "size_mask_tech:%d",
-      p_cb->nfcee_id, p_cb->size_mask_proto, p_cb->size_mask_tech);
+      __func__, p_cb->nfcee_id, p_cb->size_mask_proto, p_cb->size_mask_tech);
 }
 
 /*******************************************************************************
@@ -247,8 +254,8 @@ static void nfa_ee_update_route_aid_size(tNFA_EE_ECB* p_cb) {
     }
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_update_route_aid_size nfcee_id:0x%x size_aid:%d",
-                      p_cb->nfcee_id, p_cb->size_aid);
+      << StringPrintf("%s; nfcee_id:0x%x size_aid:%d", __func__, p_cb->nfcee_id,
+                      p_cb->size_aid);
 }
 
 /*******************************************************************************
@@ -272,9 +279,9 @@ static void nfa_ee_update_route_sys_code_size(tNFA_EE_ECB* p_cb) {
       }
     }
   }
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_update_route_sys_code_size nfcee_id:0x%x size_sys_code:%d",
-      p_cb->nfcee_id, p_cb->size_sys_code);
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; nfcee_id:0x%x size_sys_code:%d", __func__,
+                      p_cb->nfcee_id, p_cb->size_sys_code);
 }
 
 /*******************************************************************************
@@ -296,6 +303,8 @@ static uint16_t nfa_ee_total_lmrt_size(void) {
   lmrt_size += p_cb->size_mask_tech;
   lmrt_size += p_cb->size_aid;
   lmrt_size += p_cb->size_sys_code;
+  lmrt_size += p_cb->size_dh_added_mask_proto;
+
   if (nfa_ee_cb.cur_ee > 0) p_cb = &nfa_ee_cb.ecb[nfa_ee_cb.cur_ee - 1];
   for (xx = 0; xx < nfa_ee_cb.cur_ee; xx++, p_cb--) {
     if (p_cb->ee_status == NFC_NFCEE_STATUS_ACTIVE) {
@@ -305,15 +314,26 @@ static uint16_t nfa_ee_total_lmrt_size(void) {
       lmrt_size += p_cb->size_sys_code;
     }
   }
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_total_lmrt_size size:%d", lmrt_size);
+
+  p_cb = &nfa_ee_cb.ecb[NFA_EE_EMPTY_AID_ECB];
+  lmrt_size += p_cb->size_aid;
+
   return lmrt_size;
 }
 
+/*******************************************************************************
+**
+** Function         NFA_SetBlockingBit
+**
+** Description      the total listen mode routing table size
+**
+** Returns          uint16_t
+**
+*******************************************************************************/
 // Force the blocking bits for entries
 void NFA_SetBlockingBit(bool block) {
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - block entries :%d", __func__, block);
+      << StringPrintf("%s; block entries :%d", __func__, block);
   nfa_ee_cb.route_block_control = 0x00;
   if (block) {
     nfa_ee_cb.route_block_control = NCI_ROUTE_QUAL_BLOCK_ROUTE;
@@ -323,7 +343,7 @@ void NFA_SetBlockingBit(bool block) {
       if ((retlen == 0x01) && (NFC_GetNCIVersion() == NCI_VERSION_2_0)) {
         nfa_ee_cb.route_block_control = NCI_ROUTE_QUAL_BLOCK_ROUTE;
         DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("%s - nfa_ee_cb.route_block_control=0x%x", __func__,
+            << StringPrintf("%s; nfa_ee_cb.route_block_control=0x%x", __func__,
                             nfa_ee_cb.route_block_control);
       }
     }
@@ -358,10 +378,6 @@ static void nfa_ee_add_tech_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
 
       nfa_dm_get_tech_route_block(&mask, &block);
 
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - processing nfa_ee_tech_list[xx]:%d", __func__,
-                          nfa_ee_tech_list[xx]);
-
       // If block a tech, allow no power states
       if (block && ((((mask & NFA_TECHNOLOGY_MASK_A) == 0) &&
                      (nfa_ee_tech_list[xx] == NFC_RF_TECHNOLOGY_A)) ||
@@ -369,16 +385,20 @@ static void nfa_ee_add_tech_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
                      (nfa_ee_tech_list[xx] == NFC_RF_TECHNOLOGY_B)) ||
                     (((mask & NFA_TECHNOLOGY_MASK_F) == 0) &&
                      (nfa_ee_tech_list[xx] == NFC_RF_TECHNOLOGY_F)))) {
-        DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - Blocking tech routing for nfa_ee_tech_list[xx]:%d", __func__,
-            nfa_ee_tech_list[xx]);
+        DLOG_IF(INFO, nfc_debug_enabled)
+            << StringPrintf("%s; Blocking tech routing for tech: %d", __func__,
+                            nfa_ee_tech_list[xx]);
 
         add_route_tech_proto_tlv(
             &pp, nfa_ee_cb.route_block_control | NFC_ROUTE_TAG_TECH,
             0x00 /* DH */, 0x00 /* no power states */, nfa_ee_tech_list[xx]);
       } else {
-        add_route_tech_proto_tlv(&pp, NFC_ROUTE_TAG_TECH, p_cb->nfcee_id,
-                                 power_cfg, nfa_ee_tech_list[xx]);
+        add_route_tech_proto_tlv(
+            &pp,
+            nfa_dm_get_nfc_secure()
+                ? nfa_ee_cb.route_block_control | NFC_ROUTE_TAG_TECH
+                : NFC_ROUTE_TAG_TECH,
+            p_cb->nfcee_id, power_cfg, nfa_ee_tech_list[xx]);
       }
 
       num_tlv++;
@@ -395,7 +415,7 @@ static void nfa_ee_add_tech_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
 
 static void nfa_ee_add_proto_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
                                           uint8_t* p, uint8_t* ps,
-                                          int* p_cur_offset) {
+                                          int* p_cur_offset, int* p_max_len) {
   uint8_t num_tlv = *ps;
   bool isoDepRoutingDh = false;
 
@@ -435,40 +455,70 @@ static void nfa_ee_add_proto_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
       }
       if (p_cb->nfcee_id == NFC_DH_ID &&
           nfa_ee_proto_mask_list[xx] == NFA_PROTOCOL_MASK_NFC_DEP) {
-        /* add NFC-DEP routing to HOST */
-        add_route_tech_proto_tlv(
-            &pp, NFC_ROUTE_TAG_PROTO | nfa_ee_cb.route_block_control, NFC_DH_ID,
-            NCI_ROUTE_PWR_STATE_ON, NFC_PROTOCOL_NFC_DEP);
-        DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("%s - NFC DEP added for DH!!!", __func__);
-        if (isoDepRoutingDh == false) {
+        /* add NFC-DEP routing to HOST if NFC_DEP interface is supported */
+        if (nfc_cb.nci_interfaces & (1 << NCI_INTERFACE_NFC_DEP)) {
+          // Check for NFC-DEP
+          nfa_ee_check_set_routing(5, p_max_len, ps, p_cur_offset);
+
+          if (*ps == 0) {
+            num_tlv = 0;
+            pp = ps + 1 + *p_cur_offset;
+            p = pp;
+          }
+
           add_route_tech_proto_tlv(
               &pp, NFC_ROUTE_TAG_PROTO | nfa_ee_cb.route_block_control,
-              NFC_DH_ID, 0x00, NFC_PROTOCOL_ISO_DEP);
-          num_tlv++;
+              NFC_DH_ID, NCI_ROUTE_PWR_STATE_ON, NFC_PROTOCOL_NFC_DEP);
+
+          p_cb->size_dh_added_mask_proto += 5;
+        } else {
+          continue;
         }
       } else {
         add_route_tech_proto_tlv(&pp, proto_tag, p_cb->nfcee_id, power_cfg,
                                  nfa_ee_proto_list[xx]);
       }
       num_tlv++;
+      /* update the num_tlv and current offset */
+      uint8_t entry_size = (uint8_t)(pp - p);
+      *p_cur_offset += entry_size;
+      *ps = num_tlv;
+      p = pp;
       if (power_cfg != NCI_ROUTE_PWR_STATE_ON)
         nfa_ee_cb.ee_cfged |= NFA_EE_CFGED_OFF_ROUTING;
     }
   }
 
-  /* update the num_tlv and current offset */
-  uint8_t entry_size = (uint8_t)(pp - p);
-  *p_cur_offset += entry_size;
-  *ps = num_tlv;
+  if ((p_cb->nfcee_id == NFC_DH_ID) && (isoDepRoutingDh == false)) {
+    pp = ps + 1 + *p_cur_offset;
+    p = pp;
+
+    nfa_ee_check_set_routing(5, p_max_len, ps, p_cur_offset);
+
+    if (*ps == 0) {
+      num_tlv = 0;
+      pp = ps + 1 + *p_cur_offset;
+      p = pp;
+    }
+
+    add_route_tech_proto_tlv(
+        &pp, NFC_ROUTE_TAG_PROTO | nfa_ee_cb.route_block_control, NFC_DH_ID,
+        0x00, NFC_PROTOCOL_ISO_DEP);
+    p_cb->size_dh_added_mask_proto += 5;
+
+    num_tlv++;
+
+    /* update the num_tlv and current offset */
+    uint8_t entry_size = (uint8_t)(pp - p);
+    *p_cur_offset += entry_size;
+    *ps = num_tlv;
+  }
 }
 
 static void nfa_ee_add_aid_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
                                         uint8_t* p, uint8_t* ps,
                                         int* p_cur_offset, int* p_max_len) {
   uint8_t num_tlv = *ps;
-  uint8_t new_size;
-  uint8_t* p_start;
   /* add the AID routing */
   if (p_cb->aid_entries) {
     int start_offset = 0;
@@ -483,20 +533,10 @@ static void nfa_ee_add_aid_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
         num_tlv++;
         uint8_t* pa = &p_cb->aid_cfg[start_offset];
 
-        DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s -  p_cb->aid_info: %x", __func__, p_cb->aid_info[xx]);
         if (p_cb->aid_info[xx] & NCI_ROUTE_QUAL_LONG_SELECT) {
-          //          DLOG_IF(INFO, nfc_debug_enabled)
-          //              << StringPrintf("%s - %x", __func__,
-          //                              p_cb->aid_info[xx] &
-          //                              NCI_ROUTE_QUAL_LONG_SELECT);
           route_qual |= NCI_ROUTE_QUAL_LONG_SELECT;
         }
         if (p_cb->aid_info[xx] & NCI_ROUTE_QUAL_SHORT_SELECT) {
-          //          DLOG_IF(INFO, nfc_debug_enabled)
-          //              << StringPrintf("%s - %x", __func__,
-          //                              p_cb->aid_info[xx] &
-          //                              NCI_ROUTE_QUAL_SHORT_SELECT);
           route_qual |= NCI_ROUTE_QUAL_SHORT_SELECT;
         }
 
@@ -523,65 +563,9 @@ static void nfa_ee_add_aid_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
         *p_cur_offset += new_size;
       }
     }
-  } else {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - No AID entries available", __func__);
-  }
-  /************************************/
-  /* Add routing to default AID route */
-  /************************************/
-  // Check if default AID should be added or removed
-  // If NFCEE for default AID route is not connected or HCE is disabled, then
-  // default_aid_route value will be
-  // NFA_EE_INVALID
-  if ((p_cb->nfcee_id == 0x00) &&
-      (nfa_ee_cb.default_aid_route != NFA_EE_INVALID)) {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - default_aid_route is 0x%02X", __func__,
-                        nfa_ee_cb.default_aid_route);
-
-    // Check if target NFCEE is connected. if not, route to DH
-    if (nfa_ee_cb.default_aid_route != 0x00) {
-      for (int i = 0; i < nfa_ee_cb.cur_ee - 1; i++) {
-        if (nfa_ee_cb.ecb[i].nfcee_id == nfa_ee_cb.default_aid_route) {
-          if (nfa_ee_cb.ecb[i].ee_status != NFC_NFCEE_STATUS_ACTIVE) {
-            DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-                "%s - NFCEE for default AID route is not active, use DH",
-                __func__);
-            nfa_ee_cb.default_aid_route = 0x00;
-            nfa_ee_cb.default_aid_power_state = 0x11;
-          }
-        }
-      }
-    }
-
-    p_start = pp;
-    *pp++ = NFC_ROUTE_TAG_AID | nfa_ee_cb.route_block_control | 0x10;
-    *pp++ = 2;
-    *pp++ = nfa_ee_cb.default_aid_route;
-    *pp++ = nfa_ee_cb.default_aid_power_state;
-
-    new_size = (uint8_t)(pp - p_start);
-    num_tlv++;
-
-    nfa_ee_check_set_routing(new_size, p_max_len, ps, p_cur_offset);
-
-    if (*ps == 0) {
-      /* just sent routing command, update local */
-      *ps = 1;
-      num_tlv = *ps;
-      *p_cur_offset = new_size;
-      pp = ps + 1;
-      p = pp;
-      memcpy(p, p_start, new_size);
-      pp += new_size;
-    } else {
-      /* add the new entry */
-      *ps = num_tlv;
-      *p_cur_offset += new_size;
-    }
-
-    nfa_ee_cb.default_aid_route = NFA_EE_INVALID;
+        << StringPrintf("%s; Added %d AIDs for NFCEE 0x%x", __func__,
+                        p_cb->aid_entries, p_cb->nfcee_id);
   }
 }
 
@@ -602,8 +586,7 @@ static void nfa_ee_add_sys_code_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
       if (p_cb->sys_code_rt_loc_vs_info[xx] & NFA_EE_AE_ROUTE) {
         if (start_offset >
             (sizeof(p_cb->sys_code_cfg) - NFA_EE_SYSTEM_CODE_LEN)) {
-          LOG(ERROR) << StringPrintf("%s - start_offset higer than 2",
-                                     __func__);
+          LOG(ERROR) << StringPrintf("%s; start_offset higer than 2", __func__);
           return;
         }
         uint8_t* p_sys_code_cfg = &p_cb->sys_code_cfg[start_offset];
@@ -616,7 +599,7 @@ static void nfa_ee_add_sys_code_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
           // If block a tech, allow no power states
           if (block && (mask & NFA_TECHNOLOGY_MASK_F) == 0) {
             DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-                "%s - Blocking SC routing as tech F muted", __func__);
+                "%s; Blocking SC routing as tech F muted", __func__);
 
             add_route_sys_code_tlv(&pp, p_sys_code_cfg, 0x00, 0x00);
           } else {
@@ -628,7 +611,7 @@ static void nfa_ee_add_sys_code_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
           num_tlv++;
         } else {
           DLOG_IF(INFO, nfc_debug_enabled)
-              << StringPrintf("%s -  ignoring route loc %x", __func__,
+              << StringPrintf("%s;  ignoring route loc %x", __func__,
                               p_cb->sys_code_rt_loc[xx]);
         }
       }
@@ -650,11 +633,6 @@ static void nfa_ee_add_sys_code_route_to_ecb(tNFA_EE_ECB* p_cb, uint8_t* pp,
         *p_cur_offset += new_size;
       }
     }
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "nfa_ee_add_sys_code_route_to_ecb --num_tlv:- %d", num_tlv);
-  } else {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - No SC entries available", __func__);
   }
 }
 
@@ -672,7 +650,7 @@ static void nfa_ee_conn_cback(uint8_t conn_id, tNFC_CONN_EVT event,
   tNFA_EE_NCI_CONN cbk;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_conn_cback: conn_id: %d, event=0x%02x", conn_id, event);
+      "%s; conn_id: %d, event=0x%02x", __func__, conn_id, event);
 
   cbk.hdr.event = NFA_EE_NCI_CONN_EVT;
   if (event == NFC_DATA_CEVT) {
@@ -780,8 +758,8 @@ tNFA_EE_ECB* nfa_ee_find_aid_offset(uint8_t aid_len, uint8_t* p_aid,
                                     int* p_offset, int* p_entry) {
   int xx, yy, aid_len_offset, offset;
   tNFA_EE_ECB *p_ret = nullptr, *p_ecb;
-
-  p_ecb = &nfa_ee_cb.ecb[NFA_EE_CB_4_DH];
+  /* NFA_EE_CB_4_DH + Empty aid ECB */
+  p_ecb = &nfa_ee_cb.ecb[NFA_EE_CB_4_DH + 1];
   aid_len_offset = 1; /* skip the tag */
   for (yy = 0; yy <= nfa_ee_cb.cur_ee; yy++) {
     if (p_ecb->aid_entries) {
@@ -835,7 +813,7 @@ tNFA_EE_ECB* nfa_ee_find_sys_code_offset(uint16_t sys_code, int* p_offset,
       for (uint8_t yy = 0; yy < p_ecb->sys_code_cfg_entries; yy++) {
         if (offset >=
             (NFA_EE_MAX_SYSTEM_CODE_ENTRIES * NFA_EE_SYSTEM_CODE_LEN)) {
-          LOG(ERROR) << StringPrintf("%s - offset higer than 4", __func__);
+          LOG(ERROR) << StringPrintf("%s; offset higer than 4", __func__);
           return nullptr;
         }
         if ((memcmp(&p_ecb->sys_code_cfg[offset], &sys_code,
@@ -908,7 +886,7 @@ void nfa_ee_api_discover(tNFA_EE_MSG* p_data) {
   tNFA_EE_CBACK_DATA evt_data = {0};
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - in_use:%d", __func__, nfa_ee_cb.discv_timer.in_use);
+      << StringPrintf("%s; in_use:%d", __func__, nfa_ee_cb.discv_timer.in_use);
   if (nfa_ee_cb.discv_timer.in_use) {
     nfa_sys_stop_timer(&nfa_ee_cb.discv_timer);
     if (NFA_GetNCIVersion() != NCI_VERSION_2_0) NFC_NfceeDiscover(false);
@@ -981,7 +959,7 @@ void nfa_ee_api_deregister(tNFA_EE_MSG* p_data) {
   int index = p_data->deregister.index;
   tNFA_EE_CBACK_DATA evt_data = {0};
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("nfa_ee_api_deregister");
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s", __func__);
 
 
   p_cback = nfa_ee_cb.p_ee_cback[index];
@@ -1002,7 +980,7 @@ void nfa_ee_api_mode_set(tNFA_EE_MSG* p_data) {
   tNFA_EE_ECB* p_cb = p_data->cfg_hdr.p_cb;
   tNFA_EE_MODE_SET mode_set;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - handle:0x%02x mode:%d", __func__, p_cb->nfcee_id,
+      << StringPrintf("%s; handle:0x%02x mode:%d", __func__, p_cb->nfcee_id,
                       p_data->mode_set.mode);
   mode_set.status = NFC_NfceeModeSet(p_cb->nfcee_id, p_data->mode_set.mode);
   if (mode_set.status != NFC_STATUS_OK) {
@@ -1078,7 +1056,7 @@ void nfa_ee_api_set_tech_cfg(tNFA_EE_MSG* p_data) {
   p_cb->tech_screen_off_lock |= p_data->set_tech.technologies_screen_off_lock;
   nfa_ee_update_route_size(p_cb);
   if (nfa_ee_total_lmrt_size() > NFC_GetLmrtSize()) {
-    LOG(ERROR) << StringPrintf("nfa_ee_api_set_tech_cfg Exceed LMRT size");
+    LOG(ERROR) << StringPrintf("%s; Exceed LMRT size", __func__);
     evt_data.status = NFA_STATUS_BUFFER_FULL;
     p_cb->tech_switch_on = old_tech_switch_on;
     p_cb->tech_switch_off = old_tech_switch_off;
@@ -1199,7 +1177,7 @@ void nfa_ee_api_set_proto_cfg(tNFA_EE_MSG* p_data) {
   p_cb->proto_screen_off_lock |= p_data->set_proto.protocols_screen_off_lock;
   nfa_ee_update_route_size(p_cb);
   if (nfa_ee_total_lmrt_size() > NFC_GetLmrtSize()) {
-    LOG(ERROR) << StringPrintf("nfa_ee_api_set_proto_cfg Exceed LMRT size");
+    LOG(ERROR) << StringPrintf("%s; Exceed LMRT size", __func__);
     evt_data.status = NFA_STATUS_BUFFER_FULL;
     p_cb->proto_switch_on = old_proto_switch_on;
     p_cb->proto_switch_off = old_proto_switch_off;
@@ -1301,13 +1279,13 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
       nfa_ee_find_aid_offset(p_add->aid_len, p_add->p_aid, &offset, &entry);
   if (p_chk_cb) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "nfa_ee_api_add_aid The AID entry is already in the database");
+        "%s; The AID entry is already in the database", __func__);
     if (p_chk_cb == p_cb) {
       p_cb->aid_rt_info[entry] |= NFA_EE_AE_ROUTE;
       p_cb->aid_info[entry] = p_add->aidInfo;
       new_size = nfa_ee_total_lmrt_size();
       if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceed LMRT size:%d (add ROUTE)",
+        LOG(ERROR) << StringPrintf("%s; Exceed LMRT size:%d (add ROUTE)",
                                    __func__, new_size);
         evt_data.status = NFA_STATUS_BUFFER_FULL;
         p_cb->aid_rt_info[entry] &= ~NFA_EE_AE_ROUTE;
@@ -1316,7 +1294,7 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
       }
     } else {
       LOG(ERROR) << StringPrintf(
-          "%s - The AID entry is already in the database for different NFCEE "
+          "%s; The AID entry is already in the database for different NFCEE "
           "ID:0x%02x",
           __func__, p_chk_cb->nfcee_id);
       evt_data.status = NFA_STATUS_SEMANTIC_ERROR;
@@ -1330,7 +1308,7 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
 
     if ((len_needed + len) > max_aid_cfg_length) {
       LOG(ERROR) << StringPrintf(
-          "%s - Exceed capacity: (len_needed:%d + len:%d) > "
+          "%s; Exceed capacity: (len_needed:%d + len:%d) > "
           "NFA_EE_MAX_AID_CFG_LEN:%d",
           __func__, len_needed, len, max_aid_cfg_length);
       evt_data.status = NFA_STATUS_BUFFER_FULL;
@@ -1338,7 +1316,7 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
       /* 4 = 1 (tag) + 1 (len) + 1(nfcee_id) + 1(power cfg) */
       new_size = nfa_ee_total_lmrt_size() + 4 + p_add->aid_len;
       if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceed LMRT size:%d", __func__,
+        LOG(ERROR) << StringPrintf("%s; Exceed LMRT size:%d", __func__,
                                    new_size);
         evt_data.status = NFA_STATUS_BUFFER_FULL;
       } else {
@@ -1356,7 +1334,7 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
         p_cb->aid_len[p_cb->aid_entries++] = (uint8_t)(p - p_start);
       }
     } else {
-      LOG(ERROR) << StringPrintf("%s - Exceed NFA_EE_MAX_AID_ENTRIES:%d",
+      LOG(ERROR) << StringPrintf("%s; Exceed NFA_EE_MAX_AID_ENTRIES:%d",
                                  __func__, max_aid_entries);
       evt_data.status = NFA_STATUS_BUFFER_FULL;
     }
@@ -1371,7 +1349,7 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
     nfa_ee_start_timer();
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - status:%d ee_cfged:0x%02x ", __func__,
+      << StringPrintf("%s; status:%d ee_cfged:0x%02x ", __func__,
                       evt_data.status, nfa_ee_cb.ee_cfged);
   if (evt_data.status == NFA_STATUS_BUFFER_FULL)
     android::util::stats_write(android::util::NFC_ERROR_OCCURRED,
@@ -1404,7 +1382,7 @@ void nfa_ee_api_remove_aid(tNFA_EE_MSG* p_data) {
                                 &offset, &entry);
   if (p_cb && p_cb->aid_entries) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - aid_rt_info[%d]: 0x%02x", __func__, entry,
+        << StringPrintf("%s; aid_rt_info[%d]: 0x%02x", __func__, entry,
                         p_cb->aid_rt_info[entry]);
     /* mark routing and VS changed */
     if (p_cb->aid_rt_info[entry] & NFA_EE_AE_ROUTE)
@@ -1420,8 +1398,8 @@ void nfa_ee_api_remove_aid(tNFA_EE_MSG* p_data) {
       rest_len = nfa_ee_find_total_aid_len(p_cb, entry + 1);
 
       len = p_cb->aid_len[entry];
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "nfa_ee_api_remove_aid len:%d, rest_len:%d", len, rest_len);
+      DLOG_IF(INFO, nfc_debug_enabled)
+          << StringPrintf("%s; len:%d, rest_len:%d", __func__, len, rest_len);
       GKI_shiftup(&p_cb->aid_cfg[offset], &p_cb->aid_cfg[offset + len],
                   rest_len);
       rest_len = p_cb->aid_entries - entry;
@@ -1456,20 +1434,30 @@ void nfa_ee_api_remove_aid(tNFA_EE_MSG* p_data) {
 
       nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
     }
+
+    // Clear content of NFA_EE_CB_4_DH entry
     tNFA_EE_ECB* p_ecb = &nfa_ee_cb.ecb[NFA_EE_CB_4_DH];
     memset(&p_ecb->aid_cfg[0], 0x00, sizeof(p_ecb->aid_cfg));
     memset(&p_ecb->aid_len[0], 0x00, max_aid_entries);
     memset(&p_ecb->aid_pwr_cfg[0], 0x00, max_aid_entries);
     memset(&p_ecb->aid_rt_info[0], 0x00, max_aid_entries);
     p_ecb->aid_entries = 0;
+    p_ecb->size_aid = 0;
 
+    // Clear content of NFA_EE_CB_4_DH entry
+    p_ecb = &nfa_ee_cb.ecb[NFA_EE_EMPTY_AID_ECB];
+    memset(&p_ecb->aid_cfg[0], 0x00, sizeof(p_ecb->aid_cfg));
+    memset(&p_ecb->aid_len[0], 0x00, max_aid_entries);
+    memset(&p_ecb->aid_pwr_cfg[0], 0x00, max_aid_entries);
+    memset(&p_ecb->aid_rt_info[0], 0x00, max_aid_entries);
+    p_ecb->aid_entries = 0;
     p_ecb->size_aid = 0;
 
     p_cb->ecb_flags |= NFA_EE_ECB_FLAGS_AID;
     nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_ecb);
   } else {
-    LOG(WARNING) << StringPrintf(
-        "nfa_ee_api_remove_aid The AID entry is not in the database");
+    LOG(WARNING) << StringPrintf("%s; The AID entry is not in the database",
+                                 __func__);
     evt_data.status = NFA_STATUS_INVALID_PARAM;
   }
   nfa_ee_report_event(p_cback, NFA_EE_REMOVE_AID_EVT, &evt_data);
@@ -1508,7 +1496,7 @@ void nfa_ee_api_add_sys_code(tNFA_EE_MSG* p_data) {
       p_cb->sys_code_rt_loc_vs_info[entry] |= NFA_EE_AE_ROUTE;
       uint16_t new_size = nfa_ee_total_lmrt_size();
       if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceeded LMRT size:%d (add SYSCODE)",
+        LOG(ERROR) << StringPrintf("%s; Exceeded LMRT size:%d (add SYSCODE)",
                                    __func__, new_size);
         evt_data.status = NFA_STATUS_BUFFER_FULL;
         p_cb->sys_code_rt_loc_vs_info[entry] &= ~NFA_EE_AE_ROUTE;
@@ -1529,7 +1517,7 @@ void nfa_ee_api_add_sys_code(tNFA_EE_MSG* p_data) {
     if ((NFA_EE_SYSTEM_CODE_LEN + total_sc_len) >
         NFA_EE_MAX_SYSTEM_CODE_CFG_LEN) {
       LOG(ERROR) << StringPrintf(
-          "%s - Exceeded capacity: (NFA_EE_SYSTEM_CODE_LEN:%d + "
+          "%s; Exceeded capacity: (NFA_EE_SYSTEM_CODE_LEN:%d + "
           "total_sc_len:%d) > "
           "NFA_EE_MAX_SYSTEM_CODE_CFG_LEN:%d",
           __func__, NFA_EE_SYSTEM_CODE_LEN, total_sc_len,
@@ -1540,7 +1528,7 @@ void nfa_ee_api_add_sys_code(tNFA_EE_MSG* p_data) {
       uint16_t new_size =
           nfa_ee_total_lmrt_size() + NFA_EE_SYSTEM_CODE_TLV_SIZE;
       if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceeded LMRT size:%d", __func__,
+        LOG(ERROR) << StringPrintf("%s; Exceeded LMRT size:%d", __func__,
                                    new_size);
         evt_data.status = NFA_STATUS_BUFFER_FULL;
       } else {
@@ -1559,7 +1547,7 @@ void nfa_ee_api_add_sys_code(tNFA_EE_MSG* p_data) {
       }
     } else {
       LOG(ERROR) << StringPrintf(
-          "%s - Exceeded NFA_EE_MAX_SYSTEM_CODE_ENTRIES:%d", __func__,
+          "%s; Exceeded NFA_EE_MAX_SYSTEM_CODE_ENTRIES:%d", __func__,
           NFA_EE_MAX_SYSTEM_CODE_ENTRIES);
       evt_data.status = NFA_STATUS_BUFFER_FULL;
     }
@@ -1604,7 +1592,7 @@ void nfa_ee_api_remove_sys_code(tNFA_EE_MSG* p_data) {
 
   if (p_cb && p_cb->sys_code_cfg_entries) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - sys_code_rt_loc_vs_info[%d]: 0x%02x", __func__,
+        << StringPrintf("%s; sys_code_rt_loc_vs_info[%d]: 0x%02x", __func__,
                         entry, p_cb->sys_code_rt_loc_vs_info[entry]);
     /* mark routing and VS changed */
     if (p_cb->sys_code_rt_loc_vs_info[entry] & NFA_EE_AE_ROUTE)
@@ -1620,9 +1608,8 @@ void nfa_ee_api_remove_sys_code(tNFA_EE_MSG* p_data) {
 
       int rm_len = NFA_EE_SYSTEM_CODE_LEN;
 
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("nfa_ee_api_remove_sys_code: rm_len:%d, total_len:%d",
-                          rm_len, total_len);
+      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+          "%s; rm_len:%d, total_len:%d", __func__, rm_len, total_len);
 
       GKI_shiftup(&p_cb->sys_code_cfg[offset],
                   &p_cb->sys_code_cfg[offset + rm_len], total_len);
@@ -1643,8 +1630,8 @@ void nfa_ee_api_remove_sys_code(tNFA_EE_MSG* p_data) {
     nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
     nfa_ee_update_route_sys_code_size(p_cb);
   } else {
-    LOG(ERROR) << StringPrintf(
-        "nfa_ee_api_remove_sys_code: The SC entry is not in the database");
+    LOG(WARNING) << StringPrintf("%s; The SC entry is not in the database",
+                                 __func__);
     evt_data.status = NFA_STATUS_INVALID_PARAM;
   }
 
@@ -1671,7 +1658,7 @@ void nfa_ee_api_lmrt_size(__attribute__((unused)) tNFA_EE_MSG* p_data) {
 
   evt_data.size = total_size - nfa_ee_total_lmrt_size();
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_api_lmrt_size total size:%d remaining size:%d",
+      << StringPrintf("%s; total size:%d remaining size:%d", __func__,
                       total_size, evt_data.size);
 
   nfa_ee_report_event(nullptr, NFA_EE_REMAINING_SIZE_EVT, &evt_data);
@@ -1691,9 +1678,9 @@ void nfa_ee_api_update_now(tNFA_EE_MSG* p_data) {
 
   if (nfa_ee_cb.ee_wait_evt & NFA_EE_WAIT_UPDATE_ALL) {
     LOG(ERROR) << StringPrintf(
-        "nfa_ee_api_update_now still waiting for update complete "
+        "%s; still waiting for update complete "
         "ee_wait_evt:0x%x wait_rsp:%d",
-        nfa_ee_cb.ee_wait_evt, nfa_ee_cb.wait_rsp);
+        __func__, nfa_ee_cb.ee_wait_evt, nfa_ee_cb.wait_rsp);
     evt_data.status = NFA_STATUS_SEMANTIC_ERROR;
     nfa_ee_report_event(nullptr, NFA_EE_UPDATED_EVT, &evt_data);
     return;
@@ -1813,7 +1800,7 @@ void nfa_ee_api_disconnect(tNFA_EE_MSG* p_data) {
 *******************************************************************************/
 void nfa_ee_api_force_routing(tNFA_EE_MSG* p_data) {
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_api_force_routing() - nfcee_id = 0x%x, config = 0x%x",
+      "%s; nfcee_id = 0x%x, config = 0x%x", __func__,
       p_data->force_routing.nfcee_id, p_data->force_routing.config);
 
   NFC_SetForcedNfceeRouting(true, p_data->force_routing.nfcee_id,
@@ -1837,8 +1824,7 @@ void nfa_ee_api_force_routing(tNFA_EE_MSG* p_data) {
 *******************************************************************************/
 void nfa_ee_api_stop_force_routing(__attribute__((unused))
                                    tNFA_EE_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_api_stop_force_routing()");
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s", __func__);
 
   NFC_SetForcedNfceeRouting(false, 0, 0);
 
@@ -1846,8 +1832,7 @@ void nfa_ee_api_stop_force_routing(__attribute__((unused))
 }
 
 void nfa_ee_api_clear_routing_table(tNFA_EE_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_api_clear_routing_table()");
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s", __func__);
 
   uint32_t xx;
   tNFA_EE_ECB* p_cb = nfa_ee_cb.ecb;
@@ -1936,121 +1921,11 @@ void nfa_ee_api_clear_routing_table(tNFA_EE_MSG* p_data) {
 *******************************************************************************/
 bool nfa_ee_get_forced_routing_status() {
   bool state = nfa_ee_cb.forced_routing_on_dh;
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - nfa_ee_get_forced_routing_status() - state:%d", __func__, state);
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; state:%d", __func__, state);
   return state;
 }
 
-/*******************************************************************************
-**
-** Function         nfa_ee_api_default_aid_routing
-**
-** Description      Process the callback for NFCEE discovery response
-**
-** Returns          void
-**
-*******************************************************************************/
-void nfa_ee_api_default_aid_routing(tNFA_EE_MSG* p_data) {
-  tNFA_EE_API_DEFAULT_AID_ROUTE* p_add = &p_data->default_aid_route;
-  tNFA_EE_ECB* p_cb = p_data->cfg_hdr.p_cb;
-  tNFA_EE_ECB* p_chk_cb;
-  //  uint8_t *p, *p_start;
-  int len, len_needed;
-  tNFA_EE_CBACK_DATA evt_data = {0};
-  int offset = 0, entry = 0;
-  uint16_t new_size;
-
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_api_default_aid_routing() -  Default AID route: 0x%02X",
-      p_add->nfcee_id);
-
-  int max_aid_cfg_length = nfa_ee_find_max_aid_cfg_len();
-  int max_aid_entries = max_aid_cfg_length / NFA_MIN_AID_LEN + 1;
-
-  p_chk_cb =
-      nfa_ee_find_aid_offset(p_add->aid_len, p_add->p_aid, &offset, &entry);
-  if (p_chk_cb) {
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "nfa_ee_api_add_aid The AID entry is already in the database");
-    if (p_chk_cb == p_cb) {
-      p_cb->aid_rt_info[entry] |= NFA_EE_AE_ROUTE;
-      p_cb->aid_info[entry] = p_add->aidInfo;
-      new_size = nfa_ee_total_lmrt_size();
-      if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceed LMRT size:%d (add ROUTE)",
-                                   __func__, new_size);
-        evt_data.status = NFA_STATUS_BUFFER_FULL;
-        p_cb->aid_rt_info[entry] &= ~NFA_EE_AE_ROUTE;
-      } else {
-        p_cb->aid_pwr_cfg[entry] = p_add->power_state;
-      }
-    } else {
-      LOG(ERROR) << StringPrintf(
-          "%s - The AID entry is already in the database for different NFCEE "
-          "ID:0x%02x",
-          __func__, p_chk_cb->nfcee_id);
-      evt_data.status = NFA_STATUS_SEMANTIC_ERROR;
-    }
-  } else {
-    /* Find the total length so far */
-    len = nfa_ee_find_total_aid_len(p_cb, 0);
-
-    /* make sure the control block has enough room to hold this entry */
-    len_needed = p_add->aid_len + 2; /* tag/len */
-
-    if ((len_needed + len) > max_aid_cfg_length) {
-      LOG(ERROR) << StringPrintf(
-          "%s - Exceed capacity: (len_needed:%d + len:%d) > "
-          "NFA_EE_MAX_AID_CFG_LEN:%d",
-          __func__, len_needed, len, NFA_EE_MAX_AID_CFG_LEN);
-      evt_data.status = NFA_STATUS_BUFFER_FULL;
-    } else if (p_cb->aid_entries < max_aid_entries) {
-      /* 4 = 1 (tag) + 1 (len) + 1(nfcee_id) + 1(power cfg) */
-      new_size = nfa_ee_total_lmrt_size() + 4 + p_add->aid_len;
-      if (new_size > NFC_GetLmrtSize()) {
-        LOG(ERROR) << StringPrintf("%s - Exceed LMRT size:%d", __func__,
-                                   new_size);
-        evt_data.status = NFA_STATUS_BUFFER_FULL;
-      } else {
-        /* add AID */
-        //        p_cb->aid_pwr_cfg[p_cb->aid_entries] = p_add->power_state;
-        //        p_cb->aid_info[p_cb->aid_entries] = p_add->aidInfo;
-        //        p_cb->aid_rt_info[p_cb->aid_entries] = NFA_EE_AE_ROUTE;
-        //        p = p_cb->aid_cfg + len;
-        //        p_start = p;
-        //        *p++ = NFA_EE_AID_CFG_TAG_NAME;
-        //        *p++ = p_add->aid_len;
-        //        memcpy(p, p_add->p_aid, p_add->aid_len);
-        //        p += p_add->aid_len;
-        //
-        //        p_cb->aid_len[p_cb->aid_entries++] = (uint8_t)(p - p_start);
-
-        nfa_ee_cb.default_aid_route = p_data->default_aid_route.nfcee_id;
-        nfa_ee_cb.default_aid_power_state =
-            p_data->default_aid_route.power_state;
-      }
-    } else {
-      LOG(ERROR) << StringPrintf("%s - Exceed NFA_EE_MAX_AID_ENTRIES:%d",
-                                 __func__, max_aid_entries);
-      evt_data.status = NFA_STATUS_BUFFER_FULL;
-    }
-  }
-
-  if (evt_data.status == NFA_STATUS_OK) {
-    /* mark AID changed */
-    p_cb->ecb_flags |= NFA_EE_ECB_FLAGS_AID;
-    nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
-    nfa_ee_update_route_aid_size(p_cb);
-  }
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - status:%d ee_cfged:0x%02x ", __func__,
-                      evt_data.status, nfa_ee_cb.ee_cfged);
-  if (evt_data.status == NFA_STATUS_BUFFER_FULL)
-    android::util::stats_write(android::util::NFC_ERROR_OCCURRED,
-                               (int32_t)AID_OVERFLOW, 0, 0);
-  /* report the status of this operation */
-  nfa_ee_report_event(p_cb->p_ee_cback, NFA_EE_ADD_AID_EVT, &evt_data);
-}
 /*******************************************************************************
 **
 ** Function         nfa_ee_api_pwr_and_link_ctrl
@@ -2079,7 +1954,7 @@ void nfa_ee_report_disc_done(bool notify_enable_done) {
   tNFA_EE_CBACK_DATA evt_data = {0};
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - em_state:%d num_ee_expecting:%d "
+      "%s; em_state:%d num_ee_expecting:%d "
       "notify_enable_done:%d",
       __func__, nfa_ee_cb.em_state, nfa_ee_cb.num_ee_expecting,
       notify_enable_done);
@@ -2163,7 +2038,7 @@ static void nfa_ee_remove_pending(void) {
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - cur_ee:%d, num_removed:%d first_removed:%d",
+      << StringPrintf("%s; cur_ee:%d, num_removed:%d first_removed:%d",
                       __func__, nfa_ee_cb.cur_ee, num_removed, first_removed);
   if (num_removed && (first_removed != (nfa_ee_cb.cur_ee - num_removed))) {
     /* if the removes ECB entried are not at the end, move the entries up */
@@ -2203,7 +2078,7 @@ void nfa_ee_nci_disc_rsp(tNFA_EE_MSG* p_data) {
   bool notify_enable_done = false;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - em_state:%d cur_ee:%d, num_nfcee:%d", __func__,
+      << StringPrintf("%s; em_state:%d cur_ee:%d, num_nfcee:%d", __func__,
                       nfa_ee_cb.em_state, nfa_ee_cb.cur_ee, num_nfcee);
   switch (nfa_ee_cb.em_state) {
     case NFA_EE_EM_STATE_INIT:
@@ -2251,14 +2126,14 @@ void nfa_ee_nci_disc_rsp(tNFA_EE_MSG* p_data) {
   if (p_evt->status == NFC_STATUS_OK) {
     nfa_ee_cb.num_ee_expecting = p_evt->num_nfcee;
     if (nfa_ee_cb.num_ee_expecting > NFA_EE_MAX_EE_SUPPORTED) {
-      LOG(ERROR) << StringPrintf("%s - NFA-EE num_ee_expecting:%d > max:%d",
+      LOG(ERROR) << StringPrintf("%s; NFA-EE num_ee_expecting:%d > max:%d",
                                  __func__, nfa_ee_cb.num_ee_expecting,
                                  NFA_EE_MAX_EE_SUPPORTED);
     }
   }
   nfa_ee_report_disc_done(notify_enable_done);
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - em_state:%d cur_ee:%d num_ee_expecting:%d", __func__,
+      "%s; em_state:%d cur_ee:%d num_ee_expecting:%d", __func__,
       nfa_ee_cb.em_state, nfa_ee_cb.cur_ee, nfa_ee_cb.num_ee_expecting);
 }
 
@@ -2281,7 +2156,7 @@ void nfa_ee_nci_disc_ntf(tNFA_EE_MSG* p_data) {
   tNFA_EE_EM_STATE new_em_state = NFA_EE_EM_STATE_MAX;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - em_state:%d ee_flags:0x%x cur_ee:%d "
+      "%s; em_state:%d ee_flags:0x%x cur_ee:%d "
       "num_ee_expecting:%d",
       __func__, nfa_ee_cb.em_state, nfa_ee_cb.ee_flags, nfa_ee_cb.cur_ee,
       nfa_ee_cb.num_ee_expecting);
@@ -2322,7 +2197,7 @@ void nfa_ee_nci_disc_ntf(tNFA_EE_MSG* p_data) {
         notify_new_ee = true;
       } else {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - cur_ee:%d ecb_flags=0x%02x  ee_status=0x%x", __func__,
+            "%s; cur_ee:%d ecb_flags=0x%02x  ee_status=0x%x", __func__,
             nfa_ee_cb.cur_ee, p_cb->ecb_flags, p_cb->ee_status);
         if (nfa_ee_cb.num_ee_expecting == 0) {
           notify_enable_done = true;
@@ -2331,7 +2206,7 @@ void nfa_ee_nci_disc_ntf(tNFA_EE_MSG* p_data) {
       break;
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_nci_disc_ntf cur_ee:%d", nfa_ee_cb.cur_ee);
+      << StringPrintf("%s; cur_ee:%d", __func__, nfa_ee_cb.cur_ee);
 
   if (p_cb) {
     p_cb->nfcee_id = p_ee->nfcee_id;
@@ -2373,7 +2248,7 @@ void nfa_ee_nci_disc_ntf(tNFA_EE_MSG* p_data) {
 
     if (p_cb->ecb_flags & NFA_EE_ECB_FLAGS_ORDER) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - NFA_EE_ECB_FLAGS_ORDER", __func__);
+          << StringPrintf("%s; NFA_EE_ECB_FLAGS_ORDER", __func__);
       p_cb->ecb_flags &= ~NFA_EE_ECB_FLAGS_ORDER;
       nfa_ee_report_discover_req_evt();
     }
@@ -2409,18 +2284,17 @@ void nfa_ee_nci_nfcee_status_ntf(tNFA_EE_MSG* p_data) {
   tNFC_NFCEE_STATUS_REVT* p_rsp;
 
   if (p_data == nullptr) {
-    LOG(ERROR) << StringPrintf("%s - p_data is null", __func__);
+    LOG(ERROR) << StringPrintf("%s; p_data is null", __func__);
     return;
   }
   p_rsp = p_data->nfcee_status_ntf.p_data;
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_nci_nfcee_status_ntf() handle:0x%02x status:%d",
-                      p_rsp->nfcee_id, p_rsp->nfcee_status);
+      << StringPrintf("%s; handle:0x%02x status:%d", __func__, p_rsp->nfcee_id,
+                      p_rsp->nfcee_status);
   p_cb = nfa_ee_find_ecb(p_rsp->nfcee_id);
   if (p_cb == NULL) {
-    LOG(ERROR) << StringPrintf(
-        "%s - nfa_ee_nci_nfcee_status_ntf() Can not find cb for handle:0x%02x",
-        __func__, p_rsp->nfcee_id);
+    LOG(ERROR) << StringPrintf("%s; Can not find cb for handle:0x%02x",
+                               __func__, p_rsp->nfcee_id);
     return;
   }
 
@@ -2472,9 +2346,9 @@ void nfa_ee_check_restore_complete(void) {
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_check_restore_complete nfa_ee_cb.ee_cfg_sts:0x%02x "
+      "%s; nfa_ee_cb.ee_cfg_sts:0x%02x "
       "proc_complete:%d",
-      nfa_ee_cb.ee_cfg_sts, proc_complete);
+      __func__, nfa_ee_cb.ee_cfg_sts, proc_complete);
   if (proc_complete) {
     /* update routing table when NFA_EE_ROUT_TIMEOUT_EVT is received */
     if (nfa_ee_cb.ee_cfg_sts & NFA_EE_STS_PREV_ROUTING)
@@ -2520,7 +2394,7 @@ static void nfa_ee_build_discover_req_evt(tNFA_EE_DISCOVER_REQ* p_evt_data) {
     p_info++;
 
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - [%d] ee_handle:0x%x, listen protocol A:%d, B:%d, F:%d, BP:%d",
+        "%s; [%d] ee_handle:0x%x, listen protocol A:%d, B:%d, F:%d, BP:%d",
         __func__, p_evt_data->num_ee, p_cb->nfcee_id, p_cb->la_protocol,
         p_cb->lb_protocol, p_cb->lf_protocol, p_cb->lbp_protocol);
   }
@@ -2544,7 +2418,7 @@ void nfa_ee_report_discover_req_evt(void) {
   /* if this is restoring NFCC */
   if (!nfa_dm_is_active()) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("nfa_ee_report_discover_req_evt DM is not active");
+        << StringPrintf("%s; DM is not active", __func__);
     return;
   }
 
@@ -2596,7 +2470,11 @@ void nfa_ee_nci_mode_set_rsp(tNFA_EE_MSG* p_data) {
         nfa_ee_cb.ee_cfged &= ~nfa_ee_ecb_to_mask(p_cb);
         nfa_ee_cb.ee_cfg_sts |= NFA_EE_STS_CHANGED_ROUTING;
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - deactivating/still configured. Force update", __func__);
+            "%s; nfcee_id: 0x%x, deactivating/still configured. Force update",
+            __func__, p_cb->nfcee_id);
+        if (p_cb->nfcee_id == 0x10) {
+          nfa_ee_report_discover_req_evt();
+        }
       }
       p_cb->tech_switch_on = p_cb->tech_switch_off = p_cb->tech_battery_off = 0;
       p_cb->proto_switch_on = p_cb->proto_switch_off = p_cb->proto_battery_off =
@@ -2608,9 +2486,8 @@ void nfa_ee_nci_mode_set_rsp(tNFA_EE_MSG* p_data) {
     p_cb->ee_status = NFC_NFCEE_STATUS_REMOVED;
   }
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - status:%d ecb_flags  :0x%02x ee_cfged:0x%02x ee_status:%d",
-      __func__, p_rsp->status, p_cb->ecb_flags, nfa_ee_cb.ee_cfged,
-      p_cb->ee_status);
+      "%s; status:%d ecb_flags  :0x%02x ee_cfged:0x%02x ee_status:%d", __func__,
+      p_rsp->status, p_cb->ecb_flags, nfa_ee_cb.ee_cfged, p_cb->ee_status);
   if (p_cb->ecb_flags & NFA_EE_ECB_FLAGS_RESTORE) {
     if (p_cb->conn_st == NFA_EE_CONN_ST_CONN) {
       /* NFA_HCI module handles restoring configurations for HCI access */
@@ -2650,8 +2527,8 @@ void nfa_ee_nci_force_routing_rsp(tNFA_EE_MSG* p_data) {
   tNFC_NFCEE_FORCE_ROUTING_REVT* p_rsp = p_data->force_routing_rsp.p_data;
   tNFA_EE_FORCE_ROUTING_RSP force_routing_rsp;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_nci_force_routing_rsp() status:%d", p_rsp->status);
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; status:%d", __func__, p_rsp->status);
 
   force_routing_rsp.status = p_rsp->status;
 
@@ -2678,7 +2555,9 @@ void nfa_ee_report_update_evt(void) {
 
     if (nfa_ee_cb.ee_wait_evt & NFA_EE_WAIT_UPDATE) {
       nfa_ee_cb.ee_wait_evt &= ~NFA_EE_WAIT_UPDATE;
-      /* finished updating NFCC; report NFA_EE_UPDATED_EVT now */
+      /* finished updating NFCC; record the committed listen mode routing
+       * configuration command; report NFA_EE_UPDATED_EVT now */
+      lmrt_update();
       evt_data.status = NFA_STATUS_OK;
       nfa_ee_report_event(nullptr, NFA_EE_UPDATED_EVT, &evt_data);
     }
@@ -2698,7 +2577,7 @@ void nfa_ee_nci_wait_rsp(tNFA_EE_MSG* p_data) {
   tNFA_EE_NCI_WAIT_RSP* p_rsp = &p_data->wait_rsp;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - ee_wait_evt:0x%x wait_rsp:%d", __func__,
+      << StringPrintf("%s; ee_wait_evt:0x%x wait_rsp:%d", __func__,
                       nfa_ee_cb.ee_wait_evt, nfa_ee_cb.wait_rsp);
   if (nfa_ee_cb.wait_rsp) {
     if (p_rsp->opcode == NCI_MSG_RF_SET_ROUTING) nfa_ee_cb.wait_rsp--;
@@ -2846,7 +2725,7 @@ void nfa_ee_nci_disc_req_ntf(tNFA_EE_MSG* p_data) {
   uint8_t listen_cnt = 0;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - num_info: %d cur_ee:%d", __func__, p_cbk->num_info,
+      << StringPrintf("%s; num_info: %d cur_ee:%d", __func__, p_cbk->num_info,
                       nfa_ee_cb.cur_ee);
 
   for (xx = 0; xx < p_cbk->num_info; xx++) {
@@ -2855,14 +2734,14 @@ void nfa_ee_nci_disc_req_ntf(tNFA_EE_MSG* p_data) {
     p_cb = nfa_ee_find_ecb(p_cbk->info[xx].nfcee_id);
     if (!p_cb) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - Cannot find cb for NFCEE: 0x%x", __func__,
+          << StringPrintf("%s; Cannot find cb for NFCEE: 0x%x", __func__,
                           p_cbk->info[xx].nfcee_id);
       p_cb = nfa_ee_find_ecb(NFA_EE_INVALID);
       if (p_cb) {
         p_cb->nfcee_id = p_cbk->info[xx].nfcee_id;
         p_cb->ecb_flags |= NFA_EE_ECB_FLAGS_ORDER;
       } else {
-        LOG(ERROR) << StringPrintf("%s - Cannot allocate cb for NFCEE: 0x%x",
+        LOG(ERROR) << StringPrintf("%s; Cannot allocate cb for NFCEE: 0x%x",
                                    __func__, p_cbk->info[xx].nfcee_id);
         continue;
       }
@@ -2902,13 +2781,13 @@ void nfa_ee_nci_disc_req_ntf(tNFA_EE_MSG* p_data) {
       }
       if (listen_cnt) {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - nfcee_id=0x%x ee_status=0x%x ecb_flags=0x%x la_protocol=0x%x "
+            "%s; nfcee_id=0x%x ee_status=0x%x ecb_flags=0x%x la_protocol=0x%x "
             "lb_protocol=0x%x lf_protocol=0x%x",
             __func__, p_cb->nfcee_id, p_cb->ee_status, p_cb->ecb_flags,
             p_cb->la_protocol, p_cb->lb_protocol, p_cb->lf_protocol);
       } else {
         DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s - Only poll information in message, do nothing", __func__);
+            "%s; Only poll information in message, do nothing", __func__);
       }
     } else {
       if (p_cbk->info[xx].tech_n_mode == NFC_DISCOVERY_TYPE_LISTEN_A) {
@@ -2995,9 +2874,6 @@ void nfa_ee_get_tech_route(uint8_t power_state, uint8_t* p_handles) {
       NFA_TECHNOLOGY_MASK_A, NFA_TECHNOLOGY_MASK_B, NFA_TECHNOLOGY_MASK_F,
       NFA_TECHNOLOGY_MASK_B_PRIME};
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - %d", __func__, power_state);
-
   for (xx = 0; xx < NFA_EE_MAX_TECH_ROUTE; xx++) {
     p_handles[xx] = NFC_DH_ID;
     if (nfa_ee_cb.cur_ee > 0) p_cb = &nfa_ee_cb.ecb[nfa_ee_cb.cur_ee - 1];
@@ -3020,9 +2896,10 @@ void nfa_ee_get_tech_route(uint8_t power_state, uint8_t* p_handles) {
       }
     }
   }
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - 0x%x, 0x%x, 0x%x, 0x%x", __func__, p_handles[0],
-                      p_handles[1], p_handles[2], p_handles[3]);
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+      "%s; power_state: 0x%x - [A]: 0x%x, [B]: 0x%x, [F]: 0x%x, [B']: 0x%x",
+      __func__, power_state, p_handles[0], p_handles[1], p_handles[2],
+      p_handles[3]);
 }
 
 /*******************************************************************************
@@ -3072,9 +2949,6 @@ void nfa_ee_route_add_one_ecb_by_route_order(tNFA_EE_ECB* p_cb, int rout_type,
                                              uint8_t* ps, int* p_cur_offset) {
   /* use the first byte of the buffer (ps) to keep the num_tlv */
   uint8_t num_tlv = *ps;
-  //  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-  //      "%s - max_len:%d, cur_offset:%d, more:%d, num_tlv:%d,rout_type:- %d",
-  //      __func__, *p_max_len, *p_cur_offset, more, num_tlv, rout_type);
 
   uint8_t* pp = ps + 1 + *p_cur_offset;
   uint8_t* p = pp;
@@ -3082,9 +2956,6 @@ void nfa_ee_route_add_one_ecb_by_route_order(tNFA_EE_ECB* p_cb, int rout_type,
 
   switch (rout_type) {
     case NCI_ROUTE_ORDER_TECHNOLOGY: {
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s - rout_type: NCI_ROUTE_ORDER_TECHNOLOGY", __func__);
-
       nfa_ee_check_set_routing(p_cb->size_mask_tech, p_max_len, ps,
                                p_cur_offset);
       pp = ps + 1 + *p_cur_offset;
@@ -3093,29 +2964,20 @@ void nfa_ee_route_add_one_ecb_by_route_order(tNFA_EE_ECB* p_cb, int rout_type,
     } break;
 
     case NCI_ROUTE_ORDER_PROTOCOL: {
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - rout_type: NCI_ROUTE_ORDER_PROTOCOL", __func__);
       nfa_ee_check_set_routing(p_cb->size_mask_proto, p_max_len, ps,
                                p_cur_offset);
       pp = ps + 1 + *p_cur_offset;
       p = pp;
-      nfa_ee_add_proto_route_to_ecb(p_cb, pp, p, ps, p_cur_offset);
+      nfa_ee_add_proto_route_to_ecb(p_cb, pp, p, ps, p_cur_offset, p_max_len);
     } break;
     case NCI_ROUTE_ORDER_AID: {
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - rout_type: NCI_ROUTE_ORDER_AID", __func__);
       nfa_ee_add_aid_route_to_ecb(p_cb, pp, p, ps, p_cur_offset, p_max_len);
     } break;
     case NCI_ROUTE_ORDER_SYS_CODE: {
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s - rout_type: NCI_ROUTE_ORDER_SYS_CODE", __func__);
       nfa_ee_add_sys_code_route_to_ecb(p_cb, pp, p, ps, p_cur_offset,
                                        p_max_len);
     } break;
-    default: {
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s -  Route type - NA:- %d", __func__, rout_type);
-    }
+    default: { break; }
   }
 
   /* update the total number of entries */
@@ -3128,9 +2990,9 @@ void nfa_ee_route_add_one_ecb_by_route_order(tNFA_EE_ECB* p_cb, int rout_type,
   if (p_cb->ecb_flags & NFA_EE_ECB_FLAGS_ROUTING) {
     nfa_ee_cb.ee_cfg_sts |= NFA_EE_STS_CHANGED_ROUTING;
   }
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - ee_cfg_sts:0x%02x lmrt_size:%d", __func__,
-                      nfa_ee_cb.ee_cfg_sts, tlv_size);
+  // DLOG_IF(INFO, nfc_debug_enabled)
+  //     << StringPrintf("%s; ee_cfg_sts:0x%02x lmrt_size:%d", __func__,
+  //                     nfa_ee_cb.ee_cfg_sts, tlv_size);
 
   if (more == false) {
     /* last entry. update routing table now */
@@ -3140,9 +3002,8 @@ void nfa_ee_route_add_one_ecb_by_route_order(tNFA_EE_ECB* p_cb, int rout_type,
       } else {
         nfa_ee_cb.ee_cfg_sts &= ~NFA_EE_STS_PREV_ROUTING;
       }
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s : set routing num_tlv:%d tlv_size:%d", __func__,
-                          num_tlv, tlv_size);
+      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+          "%s; nb entries:%d, tlv_size:%d", __func__, num_tlv, tlv_size);
       if (NFC_SetRouting(more, num_tlv, (uint8_t)(*p_cur_offset), ps + 1) ==
           NFA_STATUS_OK) {
         nfa_ee_cb.wait_rsp++;
@@ -3197,7 +3058,7 @@ static bool nfa_ee_need_recfg(void) {
   uint8_t mask;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - ee_cfged: 0x%02x ee_cfg_sts: 0x%02x", __func__,
+      << StringPrintf("%s; ee_cfged: 0x%02x ee_cfg_sts: 0x%02x", __func__,
                       nfa_ee_cb.ee_cfged, nfa_ee_cb.ee_cfg_sts);
   /* if no routing/vs is configured, do not need to send the info to NFCC */
   if (nfa_ee_cb.ee_cfged || nfa_ee_cb.ee_cfg_sts) {
@@ -3208,7 +3069,7 @@ static bool nfa_ee_need_recfg(void) {
       mask = 1 << NFA_EE_CB_4_DH;
       for (xx = 0; xx <= nfa_ee_cb.cur_ee; xx++) {
         DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("%s - %d: ecb_flags  : 0x%02x, mask: 0x%02x",
+            << StringPrintf("%s; %d: ecb_flags  : 0x%02x, mask: 0x%02x",
                             __func__, xx, p_cb->ecb_flags, mask);
         if ((p_cb->ecb_flags) && (nfa_ee_cb.ee_cfged & mask)) {
           needed = true;
@@ -3297,8 +3158,7 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
                                                        : NFA_EE_ROUT_BUF_SIZE;
   p = (uint8_t*)GKI_getbuf(max_len);
   if (p == nullptr) {
-    LOG(ERROR) << StringPrintf("%s - no buffer to send routing info.",
-                               __func__);
+    LOG(ERROR) << StringPrintf("%s; no buffer to send routing info.", __func__);
     tNFA_EE_CBACK_DATA nfa_ee_cback_data;
     nfa_ee_cback_data.status = status;
     nfa_ee_report_event(nullptr, NFA_EE_NO_MEM_ERR_EVT, &nfa_ee_cback_data);
@@ -3313,12 +3173,14 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
       if (last_active == NFA_EE_INVALID) {
         last_active = p_cb->nfcee_id;
         DLOG_IF(INFO, nfc_debug_enabled)
-            << StringPrintf("%s - last_active: 0x%x", __func__, last_active);
+            << StringPrintf("%s; active NFCEE: 0x%x", __func__, last_active);
       }
     }
   }
 
   // We want to check all NFCEE
+  // Clear counter for automatically added proto sizes
+  nfa_ee_cb.ecb[NFA_EE_CB_4_DH].size_dh_added_mask_proto = 0;
 
   max_tlv =
       (uint8_t)((max_len > NFA_EE_ROUT_MAX_TLV_SIZE) ? NFA_EE_ROUT_MAX_TLV_SIZE
@@ -3332,9 +3194,6 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
 
     for (xx = 0; (xx < nfa_ee_cb.cur_ee) && check; xx++, p_cb++) {
       if (p_cb->ee_status == NFC_NFCEE_STATUS_ACTIVE) {
-        DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-            "%s -------------------- add the routing for NFCEE Id 0x%02X",
-            __func__, p_cb->nfcee_id);
         nfa_ee_route_add_one_ecb_by_route_order(p_cb, rt, &max_len, more, p,
                                                 &cur_offset);
       }
@@ -3342,10 +3201,21 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
 
     if (rt == NCI_ROUTE_ORDER_TECHNOLOGY) more = false;
     /* add the routing entries for DH */
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s -------------------- add the routing for DH", __func__);
     nfa_ee_route_add_one_ecb_by_route_order(&nfa_ee_cb.ecb[NFA_EE_CB_4_DH], rt,
                                             &max_len, more, p, &cur_offset);
+
+    if (rt == NCI_ROUTE_ORDER_AID) {
+      p_cb = &nfa_ee_cb.ecb[NFA_EE_EMPTY_AID_ECB];
+      if ((p_cb->ee_status == NFC_NFCEE_STATUS_ACTIVE) ||
+          (p_cb->nfcee_id == NFC_DH_ID)) {
+        DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+            "%s; add the routing for Empty Aid on NfceeId 0x%x!!", __func__,
+            p_cb->nfcee_id);
+
+        nfa_ee_route_add_one_ecb_by_route_order(p_cb, rt, &max_len, more, p,
+                                                &cur_offset);
+      }
+    }
   }
 
   GKI_freebuf(p);
@@ -3367,8 +3237,8 @@ void nfa_ee_update_rout(void) {
   uint8_t mask;
   tNFA_EE_MSG nfa_ee_msg;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "nfa_ee_update_rout ee_cfg_sts:0x%02x", nfa_ee_cb.ee_cfg_sts);
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; ee_cfg_sts:0x%02x", __func__, nfa_ee_cb.ee_cfg_sts);
 
   /* use action function to send routing and VS configuration to NFCC */
   nfa_ee_msg.hdr.event = NFA_EE_CFG_TO_NFCC_EVT;
@@ -3390,6 +3260,6 @@ void nfa_ee_update_rout(void) {
     }
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("nfa_ee_update_rout ee_cfg_sts:0x%02x ee_cfged:0x%02x",
+      << StringPrintf("%s; ee_cfg_sts:0x%02x ee_cfged:0x%02x", __func__,
                       nfa_ee_cb.ee_cfg_sts, nfa_ee_cb.ee_cfged);
 }

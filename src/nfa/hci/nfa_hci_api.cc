@@ -56,20 +56,20 @@ tNFA_STATUS NFA_HciRegister(char* p_app_name, tNFA_HCI_CBACK* p_cback,
 
   if (p_app_name == nullptr) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Application name", __func__);
+        << StringPrintf("%s; Invalid Application name", __func__);
     return (NFA_STATUS_FAILED);
   }
 
   if (p_cback == nullptr) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Application should provide callback function to "
+        "%s; Application should provide callback function to "
         "register!",
         __func__);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - Application Name: %s", __func__, p_app_name);
+      << StringPrintf("%s; Application Name: %s", __func__, p_app_name);
 
   app_name_len = (uint8_t)strlen(p_app_name);
 
@@ -114,12 +114,12 @@ tNFA_STATUS NFA_HciGetGateAndPipeList(tNFA_HANDLE hci_handle) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - hci_handle:0x%04x", __func__, hci_handle);
+      << StringPrintf("%s; hci_handle:0x%04x", __func__, hci_handle);
 
   /* Register the application with HCI */
   if ((nfa_hci_cb.hci_state != NFA_HCI_STATE_DISABLED) &&
@@ -158,12 +158,12 @@ tNFA_STATUS NFA_HciDeregister(char* p_app_name) {
 
   if (p_app_name == nullptr) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Application", __func__);
+        << StringPrintf("%s; Invalid Application", __func__);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - Application Name: %s", __func__, p_app_name);
+      << StringPrintf("%s; Application Name: %s", __func__, p_app_name);
   app_name_len = (uint8_t)strlen(p_app_name);
 
   if (app_name_len > NFA_MAX_HCI_APP_NAME_LEN) return (NFA_STATUS_FAILED);
@@ -177,7 +177,7 @@ tNFA_STATUS NFA_HciDeregister(char* p_app_name) {
   }
 
   if (xx == NFA_HCI_MAX_APP_CB) {
-    LOG(ERROR) << StringPrintf("%s - Application Name: %s  NOT FOUND", __func__,
+    LOG(ERROR) << StringPrintf("%s; Application Name: %s  NOT FOUND", __func__,
                                p_app_name);
     return (NFA_STATUS_FAILED);
   }
@@ -220,13 +220,13 @@ tNFA_STATUS NFA_HciAllocGate(tNFA_HANDLE hci_handle, uint8_t gate) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, Gate:0x%02x", __func__, hci_handle, gate);
+      "%s; hci_handle:0x%04x, Gate:0x%02x", __func__, hci_handle, gate);
 
   /* Request HCI to allocate gate to the application */
   if ((nfa_hci_cb.hci_state != NFA_HCI_STATE_DISABLED) &&
@@ -260,19 +260,19 @@ tNFA_STATUS NFA_HciDeallocGate(tNFA_HANDLE hci_handle, uint8_t gate) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("Invalid hci_handle:0x%04x", hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if ((gate < NFA_HCI_FIRST_HOST_SPECIFIC_GENERIC_GATE) ||
       (gate > NFA_HCI_LAST_PROP_GATE) || (gate == NFA_HCI_CONNECTIVITY_GATE)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Cannot deallocate the gate:0x%02x", __func__, gate);
+        "%s; Cannot deallocate the gate:0x%02x", __func__, gate);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, gate:0x%02X", __func__, hci_handle, gate);
+      "%s; hci_handle:0x%04x, gate:0x%02X", __func__, hci_handle, gate);
 
   /* Request HCI to deallocate the gate that was previously allocated to the
    * application */
@@ -307,12 +307,12 @@ tNFA_STATUS NFA_HciGetHostList(tNFA_HANDLE hci_handle) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - hci_handle:0x%04x", __func__, hci_handle);
+      << StringPrintf("%s; hci_handle:0x%04x", __func__, hci_handle);
 
   /* Request HCI to get list of host in the hci network */
   if ((nfa_hci_cb.hci_state != NFA_HCI_STATE_DISABLED) &&
@@ -353,20 +353,20 @@ tNFA_STATUS NFA_HciCreatePipe(tNFA_HANDLE hci_handle, uint8_t source_gate_id,
   tNFA_HCI_API_CREATE_PIPE_EVT* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, source gate:0x%02X, "
+      "%s; hci_handle:0x%04x, source gate:0x%02X, "
       "destination host:0x%02X , destination gate:0x%02X",
       __func__, hci_handle, source_gate_id, dest_host, dest_gate);
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if ((source_gate_id < NFA_HCI_FIRST_HOST_SPECIFIC_GENERIC_GATE) ||
       (source_gate_id > NFA_HCI_LAST_PROP_GATE)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Invalid local Gate:0x%02x", __func__, source_gate_id);
+        "%s; Invalid local Gate:0x%02x", __func__, source_gate_id);
     return (NFA_STATUS_FAILED);
   }
 
@@ -375,13 +375,13 @@ tNFA_STATUS NFA_HciCreatePipe(tNFA_HANDLE hci_handle, uint8_t source_gate_id,
        (dest_gate != NFA_HCI_IDENTITY_MANAGEMENT_GATE)) ||
       (dest_gate > NFA_HCI_LAST_PROP_GATE)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - Invalid Destination Gate:0x%02x", __func__, dest_gate);
+        "%s; Invalid Destination Gate:0x%02x", __func__, dest_gate);
     return (NFA_STATUS_FAILED);
   }
 
   if (!nfa_hciu_is_active_host(dest_host)) {
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "NFA_HciCreatePipe (): Host not active:0x%02x", dest_host);
+    DLOG_IF(INFO, nfc_debug_enabled)
+        << StringPrintf("%s; Host not active:0x%02x", __func__, dest_host);
     return (NFA_STATUS_FAILED);
   }
 
@@ -420,19 +420,19 @@ tNFA_STATUS NFA_HciOpenPipe(tNFA_HANDLE hci_handle, uint8_t pipe) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if ((pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) ||
       (pipe > NFA_HCI_LAST_DYNAMIC_PIPE)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
+      "%s; hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
 
   /* Request HCI to open a pipe if it is in closed state */
   if ((nfa_hci_cb.hci_state != NFA_HCI_STATE_DISABLED) &&
@@ -471,18 +471,18 @@ tNFA_STATUS NFA_HciGetRegistry(tNFA_HANDLE hci_handle, uint8_t pipe,
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if (pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x  Pipe: 0x%02x", __func__, hci_handle, pipe);
+      "%s; hci_handle:0x%04x  Pipe: 0x%02x", __func__, hci_handle, pipe);
 
   /* Request HCI to get list of gates supported by the specified host */
   if ((nfa_hci_cb.hci_state != NFA_HCI_STATE_DISABLED) &&
@@ -522,24 +522,24 @@ tNFA_STATUS NFA_HciSendCommand(tNFA_HANDLE hci_handle, uint8_t pipe,
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if (pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   if ((cmd_size && (p_data == nullptr)) || (cmd_size > NFA_MAX_HCI_CMD_LEN)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid cmd size:0x%02x", __func__, cmd_size);
+        << StringPrintf("%s; Invalid cmd size:0x%02x", __func__, cmd_size);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - hci_handle:0x%04x, pipe:0x%02x  Code: 0x%02x",
+      << StringPrintf("%s; hci_handle:0x%04x, pipe:0x%02x  Code: 0x%02x",
                       __func__, hci_handle, pipe, cmd_code);
 
   /* Request HCI to post event data on a particular pipe */
@@ -599,30 +599,30 @@ tNFA_STATUS NFA_HciSendEvent(tNFA_HANDLE hci_handle, uint8_t pipe,
   tNFA_HCI_API_SEND_EVENT_EVT* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s - hci_handle:0x%04x, pipe:0x%02x  Code: 0x%02x",
+      << StringPrintf("%s; hci_handle:0x%04x, pipe:0x%02x  Code: 0x%02x",
                       __func__, hci_handle, pipe, evt_code);
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if (pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   if (evt_size && (p_data == nullptr)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Event size:0x%02x", __func__, evt_size);
+        << StringPrintf("%s; Invalid Event size:0x%02x", __func__, evt_size);
     return (NFA_STATUS_FAILED);
   }
 
   if (rsp_size && (p_rsp_buf == nullptr)) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-        "%s - No Event buffer, but invalid event buffer size "
+        "%s; No Event buffer, but invalid event buffer size "
         ":%u",
         __func__, rsp_size);
     return (NFA_STATUS_FAILED);
@@ -666,18 +666,18 @@ tNFA_STATUS NFA_HciClosePipe(tNFA_HANDLE hci_handle, uint8_t pipe) {
   tNFA_HCI_API_CLOSE_PIPE_EVT* p_msg;
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
+      "%s; hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if ((pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) ||
       (pipe > NFA_HCI_LAST_DYNAMIC_PIPE)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
@@ -717,19 +717,19 @@ tNFA_STATUS NFA_HciDeletePipe(tNFA_HANDLE hci_handle, uint8_t pipe) {
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if ((pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) ||
       (pipe > NFA_HCI_LAST_DYNAMIC_PIPE)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid Pipe:0x%02x", __func__, pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
+      "%s; hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
 
   /* Request HCI to delete a pipe created by the application identified by hci
    * handle */
@@ -766,13 +766,13 @@ tNFA_STATUS NFA_HciAddStaticPipe(tNFA_HANDLE hci_handle, uint8_t host,
 
   if ((NFA_HANDLE_GROUP_MASK & hci_handle) != NFA_HANDLE_GROUP_HCI) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Invalid hci_handle:0x%04x", __func__, hci_handle);
+        << StringPrintf("%s; Invalid hci_handle:0x%04x", __func__, hci_handle);
     return (NFA_STATUS_FAILED);
   }
 
   if (!nfa_hciu_is_active_host(host)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s - Host not active:0x%02x", __func__, host);
+        << StringPrintf("%s; Host not active:0x%02x", __func__, host);
     return (NFA_STATUS_FAILED);
   }
 
@@ -780,7 +780,7 @@ tNFA_STATUS NFA_HciAddStaticPipe(tNFA_HANDLE hci_handle, uint8_t host,
   if ((gate > NFA_HCI_IDENTITY_MANAGEMENT_GATE) &&
       (gate < NFA_HCI_FIRST_HOST_SPECIFIC_GENERIC_GATE)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("NFA_HciAddStaticPipe (): Invalid Gate:0x%02x", gate);
+        << StringPrintf("%s; Invalid Gate:0x%02x", __func__, gate);
     return (NFA_STATUS_FAILED);
   }
 
@@ -788,12 +788,12 @@ tNFA_STATUS NFA_HciAddStaticPipe(tNFA_HANDLE hci_handle, uint8_t host,
   if ((pipe < NFA_HCI_FIRST_DYNAMIC_PIPE) ||
       (pipe > NFA_HCI_LAST_DYNAMIC_PIPE)) {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("NFA_HciAddStaticPipe (): Invalid Pipe:0x%02x", pipe);
+        << StringPrintf("%s; Invalid Pipe:0x%02x", __func__, pipe);
     return (NFA_STATUS_FAILED);
   }
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s - hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
+      "%s; hci_handle:0x%04x, pipe:0x%02X", __func__, hci_handle, pipe);
 
   /* Request HCI to delete a pipe created by the application identified by hci
    * handle */
@@ -830,23 +830,23 @@ void NFA_HciDebug(uint8_t action, uint8_t size, uint8_t* p_data) {
   switch (action) {
     case NFA_HCI_DEBUG_DISPLAY_CB:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("NFA_HciDebug  Host List:");
+          << StringPrintf("%s;  Host List:", __func__);
       for (xx = 0; xx < NFA_HCI_MAX_APP_CB; xx++) {
         if (nfa_hci_cb.cfg.reg_app_names[xx][0] != 0) {
-          DLOG_IF(INFO, nfc_debug_enabled)
-              << StringPrintf("              Host Inx:  %u   Name: %s", xx,
-                              &nfa_hci_cb.cfg.reg_app_names[xx][0]);
+          DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+              "%s;              Host Inx:  %u   Name: %s", __func__, xx,
+              &nfa_hci_cb.cfg.reg_app_names[xx][0]);
         }
       }
 
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("NFA_HciDebug  Gate List:");
+          << StringPrintf("%s;  Gate List:", __func__);
       for (xx = 0; xx < NFA_HCI_MAX_GATE_CB; xx++, pg++) {
         if (pg->gate_id != 0) {
           DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-              "              Gate Inx: %x  ID: 0x%02x  Owner: 0x%04x  "
+              "%s;              Gate Inx: %x  ID: 0x%02x  Owner: 0x%04x  "
               "PipeInxMask: 0x%08x",
-              xx, pg->gate_id, pg->gate_owner, pg->pipe_inx_mask);
+              __func__, xx, pg->gate_id, pg->gate_owner, pg->pipe_inx_mask);
         }
       }
 
@@ -855,7 +855,7 @@ void NFA_HciDebug(uint8_t action, uint8_t size, uint8_t* p_data) {
       for (xx = 0; xx < NFA_HCI_MAX_PIPE_CB; xx++, pp++) {
         if (pp->pipe_id != 0) {
           DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-              "              %s - Pipe Inx: %x  ID: 0x%02x  State: %u  "
+              "              %s; Pipe Inx: %x  ID: 0x%02x  State: %u  "
               "LocalGate: "
               "0x%02x  Dest Gate: 0x%02x  Host: 0x%02x",
               __func__, xx, pp->pipe_id, pp->pipe_state, pp->local_gate,
@@ -881,13 +881,13 @@ void NFA_HciDebug(uint8_t action, uint8_t size, uint8_t* p_data) {
 
     case NFA_HCI_DEBUG_ENABLE_LOOPBACK:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("NFA_HciDebug  HCI_LOOPBACK_DEBUG = TRUE");
+          << StringPrintf("%s;  HCI_LOOPBACK_DEBUG = TRUE", __func__);
       HCI_LOOPBACK_DEBUG = NFA_HCI_DEBUG_ON;
       break;
 
     case NFA_HCI_DEBUG_DISABLE_LOOPBACK:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("NFA_HciDebug  HCI_LOOPBACK_DEBUG = FALSE");
+          << StringPrintf("%s;  HCI_LOOPBACK_DEBUG = FALSE", __func__);
       HCI_LOOPBACK_DEBUG = NFA_HCI_DEBUG_OFF;
       break;
   }

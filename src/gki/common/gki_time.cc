@@ -683,6 +683,14 @@ uint16_t GKI_update_timer_list(TIMER_LIST_Q* p_timer_listq,
   return (num_time_out);
 }
 
+bool GKI_timer_list_empty(TIMER_LIST_Q* p_timer_listq) {
+  return p_timer_listq->p_first == nullptr;
+}
+
+TIMER_LIST_ENT* GKI_timer_list_first(TIMER_LIST_Q* p_timer_listq) {
+  return p_timer_listq->p_first;
+}
+
 /*******************************************************************************
 **
 ** Function         GKI_get_remaining_ticks
@@ -713,20 +721,18 @@ uint32_t GKI_get_remaining_ticks(TIMER_LIST_Q* p_timer_listq,
     }
 
     if (p_tle == nullptr) {
-      LOG(ERROR) << StringPrintf("GKI_get_remaining_ticks: p_tle is null");
+      LOG(ERROR) << StringPrintf("%s; p_tle is null", __func__);
       return (0);
     }
     /* if found target entry */
     if (p_tle == p_target_tle) {
       rem_ticks += p_tle->ticks;
     } else {
-      LOG(ERROR) << StringPrintf(
-          "GKI_get_remaining_ticks: No timer entry in the list");
+      LOG(ERROR) << StringPrintf("%s; No timer entry in the list", __func__);
       return (0);
     }
   } else {
-    LOG(ERROR) << StringPrintf(
-        "GKI_get_remaining_ticks: timer entry is not active");
+    LOG(ERROR) << StringPrintf("%s; timer entry is not active", __func__);
   }
 
   return (rem_ticks);

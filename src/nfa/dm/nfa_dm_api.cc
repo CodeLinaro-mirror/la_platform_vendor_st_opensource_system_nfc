@@ -908,6 +908,57 @@ extern tNFA_STATUS NFA_Deactivate(bool sleep_mode) {
   if (p_msg != nullptr) {
     p_msg->hdr.event = NFA_DM_API_DEACTIVATE_EVT;
     p_msg->sleep_mode = sleep_mode;
+    p_msg->lptd_mode = false;
+    nfa_sys_sendmsg(p_msg);
+
+    return (NFA_STATUS_OK);
+  }
+
+  return (NFA_STATUS_FAILED);
+}
+
+/*******************************************************************************
+**
+** Function         NFA_Deactivate
+**
+** Description
+**                  If deact_type=NFA_DEACTIVATE_TYPE_LPTD:
+**                      Deselect the activated device by deactivating into LPTD
+**                      Pres check mode.
+**
+**
+** Returns          NFA_STATUS_OK if successfully initiated
+**                  NFA_STATUS_FAILED otherwise
+**
+*******************************************************************************/
+extern tNFA_STATUS NFA_DeactivateExt(tNFA_DEACTIVATE_TYPE deact_type) {
+  tNFA_DM_API_DEACTIVATE* p_msg;
+
+  DLOG_IF(INFO, nfc_debug_enabled)
+      << StringPrintf("%s; deact_type:%i", __func__, deact_type);
+
+  p_msg = (tNFA_DM_API_DEACTIVATE*)GKI_getbuf(
+      (uint16_t)(sizeof(tNFA_DM_API_DEACTIVATE)));
+  if (p_msg != nullptr) {
+    p_msg->hdr.event = NFA_DM_API_DEACTIVATE_EVT;
+    p_msg->lptd_mode = false;
+    p_msg->sleep_mode = false;
+
+    switch (deact_type) {
+      // case NFA_DEACTIVATE_TYPE_IDLE:
+      //   break;
+      // case NFA_DEACTIVATE_TYPE_DISCOVERY:
+      //   break;
+      case NFA_DEACTIVATE_TYPE_SLEEP:
+        p_msg->sleep_mode = true;
+        break;
+      case NFA_DEACTIVATE_TYPE_LPTD:
+        p_msg->lptd_mode = true;
+        break;
+      default:
+        DLOG_IF(ERROR, nfc_debug_enabled) << StringPrintf(
+            "%s; deact_type:%i not yet supported", __func__, deact_type);
+    }
 
     nfa_sys_sendmsg(p_msg);
 

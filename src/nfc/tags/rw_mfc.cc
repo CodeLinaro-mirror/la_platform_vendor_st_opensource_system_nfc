@@ -132,9 +132,9 @@ tNFC_STATUS RW_MfcFormatNDef(void) {
   tNFC_STATUS status = NFC_STATUS_OK;
 
   if (p_mfc->state != RW_MFC_STATE_IDLE) {
-    LOG(ERROR) << __func__
-               << " Mifare Classic tag not activated or Busy - State:"
-               << p_mfc->state;
+    LOG(ERROR) << StringPrintf(
+        "%s; Mifare Classic tag not activated or Busy - State:%d", __func__,
+        p_mfc->state);
     return NFC_STATUS_BUSY;
   }
 
@@ -169,7 +169,7 @@ static tNFC_STATUS rw_mfc_formatBlock(int block) {
   int sectorlength = block / 4;
   tNFC_STATUS status = NFC_STATUS_OK;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": block : " << block;
+  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; block : " << block;
 
   if (block > 128) {
     sectorlength = (p_mfc->next_block.block - 128) / 16 + 32;
@@ -185,7 +185,7 @@ static tNFC_STATUS rw_mfc_formatBlock(int block) {
   mfcbuf = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
 
   if (!mfcbuf) {
-    LOG(ERROR) << __func__ << ": Cannot allocate buffer";
+    LOG(ERROR) << __func__ << "; Cannot allocate buffer";
     return NFC_STATUS_REJECTED;
   }
 
@@ -350,7 +350,7 @@ tNFC_STATUS RW_MfcWriteNDef(uint16_t buf_len, uint8_t* p_buffer) {
         (4 * MFC_LAST_4BLOCK_SECTOR) + (i - MFC_LAST_4BLOCK_SECTOR) * 16;
   }
   DLOG_IF(INFO, nfc_debug_enabled)
-      << __func__ << ": first ndef block : " << p_mfc->next_block.block;
+      << __func__ << "; first ndef block : " << p_mfc->next_block.block;
 
   p_mfc->p_ndef_buffer = p_buffer;
   p_mfc->ndef_length = buf_len;
@@ -382,7 +382,7 @@ static tNFC_STATUS rw_mfc_writeBlock(int block) {
   int sectorlength = block / 4;
   tNFC_STATUS status = NFC_STATUS_OK;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": block : " << block;
+  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; block : " << block;
 
   if (block > 128) {
     sectorlength = (p_mfc->next_block.block - 128) / 16 + 32;
@@ -398,7 +398,7 @@ static tNFC_STATUS rw_mfc_writeBlock(int block) {
   mfcbuf = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
 
   if (!mfcbuf) {
-    LOG(ERROR) << __func__ << ": Cannot allocate buffer";
+    LOG(ERROR) << __func__ << "; Cannot allocate buffer";
     return NFC_STATUS_REJECTED;
   }
 
@@ -570,7 +570,7 @@ tNFC_STATUS rw_mfc_select(uint8_t selres, uint8_t uid[MFC_UID_LEN]) {
     p_mfc->p_cur_cmd_buf = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
     if (p_mfc->p_cur_cmd_buf == NULL) {
       LOG(ERROR) << __func__
-                 << ": unable to allocate buffer for retransmission";
+                 << "; unable to allocate buffer for retransmission";
 
       return NFC_STATUS_FAILED;
     }
@@ -609,7 +609,7 @@ static bool rw_mfc_send_to_lower(NFC_HDR* p_data) {
          sizeof(NFC_HDR) + p_data->offset + p_data->len);
 
   if (NFC_SendData(NFC_RF_CONN_ID, p_data) != NFC_STATUS_OK) {
-    LOG(ERROR) << __func__ << ": NFC_SendData () failed";
+    LOG(ERROR) << __func__ << "; NFC_SendData () failed";
     return false;
   }
 
@@ -629,12 +629,12 @@ static bool rw_mfc_send_to_lower(NFC_HDR* p_data) {
  **
  *******************************************************************************/
 void rw_mfc_process_timeout(TIMER_LIST_ENT* p_tle) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << " event=" << p_tle->event;
+  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; event=" << p_tle->event;
 
   if (p_tle->event == NFC_TTYPE_RW_MFC_RESPONSE) {
     rw_mfc_process_error();
   } else {
-    LOG(ERROR) << __func__ << " unknown event=" << p_tle->event;
+    LOG(ERROR) << __func__ << "; unknown event=" << p_tle->event;
   }
 }
 
@@ -731,7 +731,7 @@ static void rw_mfc_conn_cback(uint8_t conn_id, tNFC_CONN_EVT event,
   tRW_DATA rw_data;
 
   if (!p_data) {
-    LOG(ERROR) << __func__ << "Invalid p_data";
+    LOG(ERROR) << __func__ << "; Invalid p_data";
     return;
   }
 
@@ -739,7 +739,8 @@ static void rw_mfc_conn_cback(uint8_t conn_id, tNFC_CONN_EVT event,
       << StringPrintf("%s; conn_id=%i, evt=0x%x", __func__, conn_id, event);
   /* Only handle static conn_id */
   if (conn_id != NFC_RF_CONN_ID) {
-    LOG(ERROR) << __func__ << " Not static connection id =" << conn_id;
+    LOG(ERROR) << StringPrintf("%s; Not static connection id =%d", __func__,
+                               conn_id);
     return;
   }
 
@@ -835,7 +836,7 @@ static void rw_mfc_conn_cback(uint8_t conn_id, tNFC_CONN_EVT event,
       break;
     case RW_MFC_STATE_NOT_ACTIVATED:
       DLOG_IF(INFO, nfc_debug_enabled)
-          << __func__ << " RW_MFC_STATE_NOT_ACTIVATED";
+          << __func__ << "; RW_MFC_STATE_NOT_ACTIVATED";
       /* p_r_apdu may send upper layer */
       break;
     case RW_MFC_STATE_NDEF_FORMAT:
@@ -847,7 +848,8 @@ static void rw_mfc_conn_cback(uint8_t conn_id, tNFC_CONN_EVT event,
       GKI_freebuf(mfc_data);
       break;
     default:
-      LOG(ERROR) << __func__ << ": invalid state=" << p_mfc->state;
+      LOG(ERROR) << StringPrintf("%s; invalid state=%d", __func__,
+                                 p_mfc->state);
       break;
   }
 }
@@ -872,7 +874,7 @@ static tNFC_STATUS rw_MfcCheckMad() {
 
   if (p_mfc->state != RW_MFC_STATE_IDLE) {
     LOG(ERROR) << __func__
-               << " Mifare Classic tag not activated or Busy - State:"
+               << "; Mifare Classic tag not activated or Busy - State:"
                << p_mfc->state;
     return NFC_STATUS_BUSY;
   }
@@ -884,11 +886,11 @@ static tNFC_STATUS rw_MfcCheckMad() {
   if (success == NFC_STATUS_OK) {
     p_mfc->state = RW_MFC_STATE_DETECT_MAD;
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " RW_MFC_STATE_DETECT_TLV state=" << p_mfc->state;
+        << __func__ << "; RW_MFC_STATE_DETECT_TLV state=" << p_mfc->state;
   } else {
     p_mfc->substate = RW_MFC_SUBSTATE_NONE;
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " rw_MfcLocateTlv state=" << p_mfc->state;
+        << __func__ << "; rw_MfcLocateTlv state=" << p_mfc->state;
   }
 
   return NFC_STATUS_OK;
@@ -914,9 +916,10 @@ static tNFC_STATUS rw_MfcLocateTlv(uint8_t tlv_type) {
   tNFC_STATUS success = NFC_STATUS_OK;
 
   if (p_mfc->state != RW_MFC_STATE_DETECT_MAD) {
-    LOG(ERROR) << __func__
-               << " Mifare Classic tag not activated or Busy - State:"
-               << p_mfc->state;
+    LOG(ERROR) << StringPrintf(
+        "%s; Mifare Classic tag not activated or Busy - State:%d", __func__,
+        p_mfc->state);
+
     return NFC_STATUS_BUSY;
   }
 
@@ -947,12 +950,12 @@ static tNFC_STATUS rw_MfcLocateTlv(uint8_t tlv_type) {
   success = rw_mfc_readBlock(p_mfc->next_block.block);
   if (success == NFC_STATUS_OK) {
     p_mfc->state = RW_MFC_STATE_DETECT_TLV;
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " RW_MFC_STATE_DETECT_TLV state=" << p_mfc->state;
+    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+        "%s; RW_MFC_STATE_DETECT_TLV state=%d", __func__, p_mfc->state);
   } else {
     p_mfc->substate = RW_MFC_SUBSTATE_NONE;
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " rw_MfcLocateTlv state=" << p_mfc->state;
+        << StringPrintf("%s; rw_MfcLocateTlv state=%d", __func__, p_mfc->state);
   }
 
   return NFC_STATUS_OK;
@@ -973,32 +976,20 @@ static bool rw_mfc_authenticate(int block, bool KeyA) {
   tRW_MFC_CB* p_mfc = &rw_cb.tcb.mfc;
   uint8_t* p;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": block:" << block;
+  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; block:" << block;
 
   uint8_t* KeyToUse;
 
   mfcbuf = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
 
   if (!mfcbuf) {
-    LOG(ERROR) << __func__ << ": Cannot allocate buffer";
+    LOG(ERROR) << __func__ << "; Cannot allocate buffer";
     return false;
   }
 
   mfcbuf->offset = NCI_MSG_OFFSET_SIZE + NCI_DATA_HDR_SIZE;
   p = (uint8_t*)(mfcbuf + 1) + mfcbuf->offset;
 
-  if (p_mfc->state == RW_MFC_STATE_NDEF_FORMAT) {
-    KeyToUse = KeyDefault;
-    KeyA = false;  // use key B so even if tag is already formatted it works if
-                   // key B was not changed.
-  } else {
-    if ((block >= 0 && block < 4) || (block >= 64 && block < 68)) {
-      // MAD1 in sector 0 (block 0-4) and MAD2 in sector 16 (blocks 46-68)
-      KeyToUse = KeyMAD;
-    } else {
-      KeyToUse = KeyNDEF;
-    }
-  }
   if (KeyA) {
     UINT8_TO_BE_STREAM(p, MFC_KeyA);
   } else {
@@ -1008,6 +999,16 @@ static bool rw_mfc_authenticate(int block, bool KeyA) {
   UINT8_TO_BE_STREAM(p, block);
   ARRAY_TO_BE_STREAM(p, p_mfc->uid, 4);
 
+  if (p_mfc->state == RW_MFC_STATE_NDEF_FORMAT)
+    KeyToUse = KeyDefault;
+  else {
+    // support large memory size mapping
+    if ((block >= 0 && block < 4) || (block >= 64 && block < 68)) {
+      KeyToUse = KeyMAD;
+    } else {
+      KeyToUse = KeyNDEF;
+    }
+  }
 
   ARRAY_TO_BE_STREAM(p, KeyToUse, 6);
 
@@ -1039,7 +1040,7 @@ static tNFC_STATUS rw_mfc_readBlock(int block) {
   int sectorlength = block / 4;
   tNFC_STATUS status = NFC_STATUS_OK;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": block : " << block;
+  DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; block : " << block;
 
   if (block > 128) {
     sectorlength = (p_mfc->next_block.block - 128) / 16 + 32;
@@ -1048,7 +1049,7 @@ static tNFC_STATUS rw_mfc_readBlock(int block) {
   if (sectorlength != p_mfc->sector_authentified) {
     if (rw_mfc_authenticate(block, true) == true) {
       DLOG_IF(INFO, nfc_debug_enabled)
-          << __func__ << ": RW_MFC_SUBSTATE_WAIT_ACK";
+          << __func__ << "; RW_MFC_SUBSTATE_WAIT_ACK";
       return NFC_STATUS_OK;
     }
     return NFC_STATUS_FAILED;
@@ -1057,7 +1058,7 @@ static tNFC_STATUS rw_mfc_readBlock(int block) {
   mfcbuf = (NFC_HDR*)GKI_getpoolbuf(NFC_RW_POOL_ID);
 
   if (!mfcbuf) {
-    LOG(ERROR) << __func__ << ": Cannot allocate buffer";
+    LOG(ERROR) << __func__ << "; Cannot allocate buffer";
     return NFC_STATUS_REJECTED;
   }
 
@@ -1109,7 +1110,7 @@ static void rw_mfc_handle_mad_detect_rsp(uint8_t* p_data) {
       } else {
         p_mfc->next_block.auth = false;
         p_mfc->last_block_accessed.auth = false;
-        DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": status=" << p[0];
+        DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; status=" << p[0];
         nfc_stop_quick_timer(&p_mfc->timer);
         rw_mfc_process_error();
       }
@@ -1124,7 +1125,7 @@ static void rw_mfc_handle_mad_detect_rsp(uint8_t* p_data) {
         rw_mfc_handle_read_op((uint8_t*)mfc_data);
       } else {
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << ": inval len status=" << p[0];
+            << __func__ << "; inval len status=" << p[0];
         nfc_stop_quick_timer(&p_mfc->timer);
         rw_mfc_process_error();
       }
@@ -1163,7 +1164,8 @@ static void rw_mfc_handle_tlv_detect_rsp(uint8_t* p_data) {
       } else {
         p_mfc->next_block.auth = false;
         p_mfc->last_block_accessed.auth = false;
-        DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": status=" << p[0];
+        DLOG_IF(INFO, nfc_debug_enabled)
+            << StringPrintf("%s; status=%d", __func__, p[0]);
         nfc_stop_quick_timer(&p_mfc->timer);
         rw_mfc_process_error();
       }
@@ -1178,7 +1180,7 @@ static void rw_mfc_handle_tlv_detect_rsp(uint8_t* p_data) {
         rw_mfc_handle_read_op((uint8_t*)mfc_data);
       } else {
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << ": inval len status=" << p[0];
+            << __func__ << "; inval len status=" << p[0];
         nfc_stop_quick_timer(&p_mfc->timer);
         rw_mfc_process_error();
       }
@@ -1197,23 +1199,32 @@ static void rw_mfc_handle_tlv_detect_rsp(uint8_t* p_data) {
  *******************************************************************************/
 static void rw_mfc_resume_op() {
   tRW_MFC_CB* p_mfc = &rw_cb.tcb.mfc;
-  bool status = true;
 
   switch (p_mfc->state) {
     case RW_MFC_STATE_DETECT_MAD:
-      status = rw_mfc_readBlock(p_mfc->next_block.block);
+      if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
+        LOG(ERROR) << __func__ << "; Error calling rw_mfc_readBlock()";
+      }
       break;
     case RW_MFC_STATE_DETECT_TLV:
-      status = rw_mfc_readBlock(p_mfc->next_block.block);
+      if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
+        LOG(ERROR) << __func__ << "; Error calling rw_mfc_readBlock()";
+      }
       break;
     case RW_MFC_STATE_READ_NDEF:
-      status = rw_mfc_readBlock(p_mfc->next_block.block);
+      if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
+        LOG(ERROR) << __func__ << "; Error calling rw_mfc_readBlock()";
+      }
       break;
     case RW_MFC_STATE_NDEF_FORMAT:
-      status = rw_mfc_formatBlock(p_mfc->next_block.block);
+      if (rw_mfc_formatBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
+        LOG(ERROR) << __func__ << "; Error calling rw_mfc_formatBlock()";
+      }
       break;
     case RW_MFC_STATE_UPDATE_NDEF:
-      status = rw_mfc_writeBlock(p_mfc->next_block.block);
+      if (rw_mfc_writeBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
+        LOG(ERROR) << __func__ << "; Error calling rw_mfc_writeBlock()";
+      }
       break;
   }
 }
@@ -1251,15 +1262,15 @@ static void rw_mfc_handle_read_op(uint8_t* data) {
         if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
           failed = true;
           DLOG_IF(INFO, nfc_debug_enabled)
-              << __func__ << " FAILED reading next";
+              << __func__ << "; FAILED reading next";
         }
       } else if (p_mfc->current_block == 2 &&  // 2 is last block of MAD1
                  !(p_mfc->selres & RW_MFC_4K_Support)) {
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << " Finished reading the MAD1 sector";
+            << __func__ << "; Finished reading the MAD1 sector";
         for (int k = 0; k < 16; k++) {
           DLOG_IF(INFO, nfc_debug_enabled)
-              << __func__ << " k= " << k
+              << __func__ << "; k= " << k
               << " value = " << p_mfc->mifare_ndefsector[k];
         }
         rw_MfcLocateTlv(TAG_NDEF_TLV);
@@ -1270,14 +1281,14 @@ static void rw_mfc_handle_read_op(uint8_t* data) {
         if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
           failed = true;
           DLOG_IF(INFO, nfc_debug_enabled)
-              << __func__ << " FAILED reading next";
+              << __func__ << "; FAILED reading next";
         }
       } else if (p_mfc->current_block == 66) {  // 66 is last block of MAD2
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << " Finished reading the MAD1 & MAD2 sectors";
+            << __func__ << "; Finished reading the MAD1 & MAD2 sectors";
         for (int k = 0; k < 40; k++) {
           DLOG_IF(INFO, nfc_debug_enabled)
-              << __func__ << " k= " << k
+              << __func__ << "; k= " << k
               << " value = " << p_mfc->mifare_ndefsector[k];
         }
         rw_MfcLocateTlv(TAG_NDEF_TLV);
@@ -1300,7 +1311,7 @@ static void rw_mfc_handle_read_op(uint8_t* data) {
         ndef_data.max_size = 0;
         ndef_data.cur_size = 0;
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << " status=NFC_STATUS_FAILED";
+            << __func__ << "; status=NFC_STATUS_FAILED";
         /* If not Halt move to idle state */
         rw_mfc_handle_op_complete();
 
@@ -1320,7 +1331,8 @@ static void rw_mfc_handle_read_op(uint8_t* data) {
 
         if (!rw_nfc_decodeTlv(data)) {
           failed = true;
-          DLOG_IF(INFO, nfc_debug_enabled) << __func__ << " FAILED finding TLV";
+          DLOG_IF(INFO, nfc_debug_enabled)
+              << __func__ << "; FAILED finding TLV";
         }
       }
 
@@ -1346,7 +1358,7 @@ static void rw_mfc_handle_read_op(uint8_t* data) {
         if (rw_mfc_readBlock(p_mfc->next_block.block) != NFC_STATUS_OK) {
           failed = true;
           DLOG_IF(INFO, nfc_debug_enabled)
-              << __func__ << " FAILED reading next";
+              << __func__ << "; FAILED reading next";
         }
       }
 
@@ -1433,7 +1445,7 @@ static bool rw_nfc_decodeTlv(uint8_t* data) {
       break;
 
     } else {
-      DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": Unknown TLV";
+      DLOG_IF(INFO, nfc_debug_enabled) << __func__ << "; Unknown TLV";
       p_mfc->tlv_detect = TAG_PROPRIETARY_TLV;
       break;
     }
@@ -1443,22 +1455,22 @@ static bool rw_nfc_decodeTlv(uint8_t* data) {
   DLOG_IF(INFO, nfc_debug_enabled) << __func__ << ": i=" << i;
 
   if ((i + 1) >= mfc_data->len || i < 0 || p[i] != 0x3) {
-    LOG(ERROR) << __func__ << ": Can't decode message length";
+    LOG(ERROR) << __func__ << "; Can't decode message length";
   } else {
     if (p[i + 1] != 0xFF) {
       p_mfc->ndef_length = p[i + 1];
       p_mfc->ndef_start_pos = i + RW_MFC_SHORT_TLV_SIZE;
       DLOG_IF(INFO, nfc_debug_enabled)
-          << __func__ << " short NDEF SIZE=" << p_mfc->ndef_length;
+          << __func__ << "; short NDEF SIZE=" << p_mfc->ndef_length;
       return true;
     } else if ((i + 3) < mfc_data->len) {
       p_mfc->ndef_length = (((uint16_t)p[i + 2]) << 8) | ((uint16_t)(p[i + 3]));
       p_mfc->ndef_start_pos = i + RW_MFC_LONG_TLV_SIZE;
       DLOG_IF(INFO, nfc_debug_enabled)
-          << __func__ << " long NDEF SIZE=" << p_mfc->ndef_length;
+          << __func__ << "; long NDEF SIZE=" << p_mfc->ndef_length;
       return true;
     } else {
-      LOG(ERROR) << __func__ << ": Can't decode ndef length";
+      LOG(ERROR) << __func__ << "; Can't decode ndef length";
     }
   }
   return false;
@@ -1530,25 +1542,25 @@ tNFC_STATUS RW_MfcReadNDef(uint8_t* p_buffer, uint16_t buf_len) {
   tNFC_STATUS status = NFC_STATUS_OK;
 
   if (p_mfc->state != RW_MFC_STATE_IDLE) {
-    LOG(ERROR) << __func__
-               << " Mifare Classic tag not activated or Busy - State="
-               << p_mfc->state;
+    LOG(ERROR) << StringPrintf(
+        "%s; Mifare Classic tag not activated or Busy - State=%d", __func__,
+        p_mfc->state);
     return NFC_STATUS_FAILED;
   }
 
   if (p_mfc->ndef_status == MFC_NDEF_NOT_DETECTED) {
-    LOG(ERROR) << __func__ << " NDEF detection not performed yet";
+    LOG(ERROR) << __func__ << "; NDEF detection not performed yet";
     return NFC_STATUS_FAILED;
   }
 
   if (buf_len < p_mfc->ndef_length) {
-    LOG(ERROR) << __func__ << " buffer size=" << buf_len
+    LOG(ERROR) << __func__ << "; buffer size=" << buf_len
                << "less than NDEF msg sise=" << p_mfc->ndef_length;
     return NFC_STATUS_FAILED;
   }
 
   if (!p_mfc->ndef_length) {
-    LOG(ERROR) << __func__ << " NDEF Message length is zero ";
+    LOG(ERROR) << __func__ << "; NDEF Message length is zero ";
     return NFC_STATUS_NOT_INITIALIZED;
   }
 
@@ -1665,7 +1677,7 @@ static void rw_mfc_handle_ndef_read_rsp(uint8_t* p_data) {
         rw_mfc_handle_read_op((uint8_t*)mfc_data);
       } else {
         DLOG_IF(INFO, nfc_debug_enabled)
-            << __func__ << ": inval len status=" << p[0];
+            << __func__ << "; inval len status=" << p[0];
         nfc_stop_quick_timer(&p_mfc->timer);
         rw_mfc_process_error();
       }
@@ -1692,7 +1704,8 @@ static void rw_mfc_process_error() {
   tRW_DETECT_NDEF_DATA ndef_data;
 
   DLOG_IF(INFO, nfc_debug_enabled)
-      << __func__ << " State=" << (int)p_mfc->state;
+      << StringPrintf("%s; State=%d", __func__, p_mfc->state);
+  evt_data.status = NFC_STATUS_FAILED;
 
   /* Retry sending command if retry-count < max */
   if (rw_cb.cur_retry < RW_MAX_RETRIES) {
@@ -1700,7 +1713,7 @@ static void rw_mfc_process_error() {
     rw_cb.cur_retry++;
 
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << "Mifare Classic retransmission attempt "
+        << __func__ << "; Mifare Classic retransmission attempt "
         << rw_cb.cur_retry << " of " << RW_MAX_RETRIES;
 
     /* allocate a new buffer for message */
@@ -1721,11 +1734,9 @@ static void rw_mfc_process_error() {
     }
   } else {
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << "MFC maximum retransmission attempts reached "
+        << __func__ << "; MFC maximum retransmission attempts reached "
         << RW_MAX_RETRIES;
   }
-
-  evt_data.status = NFC_STATUS_FAILED;
 
   if (p_mfc->state == RW_MFC_STATE_DETECT_TLV) {
     rw_event = RW_MFC_NDEF_DETECT_EVT;
@@ -1744,7 +1755,7 @@ static void rw_mfc_process_error() {
     ndef_data.max_size = 0;
     ndef_data.cur_size = 0;
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " status=" << evt_data.status;
+        << StringPrintf("%s; status=%d", __func__, evt_data.status);
     /* If not Halt move to idle state */
     rw_mfc_handle_op_complete();
 
@@ -1757,7 +1768,7 @@ static void rw_mfc_process_error() {
     }
 
     DLOG_IF(INFO, nfc_debug_enabled)
-        << __func__ << " status=" << evt_data.status;
+        << StringPrintf("%s; status=%d", __func__, evt_data.status);
     p_mfc->substate = RW_MFC_SUBSTATE_NONE;
     (*rw_cb.p_cback)(rw_event, (tRW_DATA*)&evt_data);
   }

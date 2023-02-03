@@ -145,3 +145,8 @@ NFC_SNOOP_BUFFER_SIZE = 256
 # 0x01, reset configurations only once every boot.
 # 0x02, keep configurations.
 NCI_RESET_TYPE=0x00
+
+###############################################################################
+# Enable LPTD presence check
+# 0: disable (default)    1: enable
+LPTD_PRES_CHECK_SWITCH=0

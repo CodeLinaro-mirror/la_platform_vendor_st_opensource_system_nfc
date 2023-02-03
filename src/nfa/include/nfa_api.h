@@ -192,6 +192,8 @@ typedef uint8_t tNFA_PROTOCOL_MASK;
 #define NFA_DM_SET_POWER_SUB_STATE_EVT 11
 /* for INTF_ACTIVATED NCI message for wallet */
 #define NFA_DM_INTF_ACTIVATED_EVT 0xFE
+/* for CORE_GENERIC_ERROR_NTF for DTA automation */
+#define NFA_DM_GEN_ERROR_EVT 0xFD
 
 /*secure zone event to disable NFC*/
 #define NFA_DM_TZ_SECURE_ZONE_DISABLE_NFC_EVT 0xC1
@@ -395,6 +397,7 @@ typedef enum {
 #define NFA_DEACTIVATE_TYPE_IDLE NFC_DEACTIVATE_TYPE_IDLE
 #define NFA_DEACTIVATE_TYPE_SLEEP NFC_DEACTIVATE_TYPE_SLEEP
 #define NFA_DEACTIVATE_TYPE_DISCOVERY NFC_DEACTIVATE_TYPE_DISCOVERY
+#define NFA_DEACTIVATE_TYPE_LPTD NFC_DEACTIVATE_TYPE_LPTD
 
 typedef uint8_t tNFA_DEACTIVATE_TYPE;
 
@@ -1227,6 +1230,22 @@ extern tNFA_STATUS NFA_UpdateRFCommParams(tNFA_RF_COMM_PARAMS* p_params);
 **
 *******************************************************************************/
 extern tNFA_STATUS NFA_Deactivate(bool sleep_mode);
+
+/*******************************************************************************
+**
+** Function         NFA_DeactivateExt
+**
+** Description
+**                  If deact_type=NFA_DEACTIVATE_TYPE_LPTD:
+**                      Deselect the activated device by deactivating into LPTD
+**                      Pres check mode.
+**
+**
+** Returns          NFA_STATUS_OK if successfully initiated
+**                  NFA_STATUS_FAILED otherwise
+**
+*******************************************************************************/
+extern tNFA_STATUS NFA_DeactivateExt(tNFA_DEACTIVATE_TYPE deact_type);
 
 /*******************************************************************************
 **

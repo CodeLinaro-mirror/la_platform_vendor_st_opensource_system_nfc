@@ -103,10 +103,23 @@ static uint8_t nfa_dm_get_rf_discover_config(
     tNFC_DISCOVER_PARAMS disc_params[], uint8_t max_params) {
   uint8_t num_params = 0;
 
+  int override_tech = 0;
   if (nfa_dm_cb.flags & NFA_DM_FLAGS_LISTEN_DISABLED) {
     DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
         "%s; listen disabled, rm listen from 0x%x", __func__, dm_disc_mask);
-    dm_disc_mask &= NFA_DM_DISC_MASK_POLL;
+    if (override_enableflag) {
+      if ((override_listentech & NFA_TECHNOLOGY_MASK_A) == 0) {
+        override_tech |= NFA_DM_DISC_MASK_LA_T1T | NFA_DM_DISC_MASK_LA_T2T |
+                         NFA_DM_DISC_MASK_LA_ISO_DEP;
+      }
+      if ((override_listentech & NFA_TECHNOLOGY_MASK_B) == 0) {
+        override_tech |= NFA_DM_DISC_MASK_LB_ISO_DEP;
+      }
+      if ((override_listentech & NFA_TECHNOLOGY_MASK_F) == 0) {
+        override_tech |= NFA_DM_DISC_MASK_LF_T3T;
+      }
+    }
+    dm_disc_mask &= (NFA_DM_DISC_MASK_POLL | override_tech);
   }
   if (nfa_dm_is_p2p_paused()) {
     dm_disc_mask &= ~NFA_DM_DISC_MASK_NFC_DEP;
@@ -2231,6 +2244,13 @@ static void nfa_dm_disc_sm_w4_host_select(tNFA_DM_RF_DISC_SM_EVENT event,
       }
       break;
     case NFA_DM_RF_DEACTIVATE_CMD:
+      // WA for cases when INTF_ERROR_NTF is not received from FW if tag is
+      // currently under reslecting
+      if ((p_data->deactivate_type == NFA_DEACTIVATE_TYPE_IDLE) &&
+          (old_sleep_wakeup_flag)) {
+        nfa_dm_cb.disc_cb.disc_flags &= ~NFA_DM_DISC_FLAGS_CHECKING;
+        old_sleep_wakeup_flag = false;
+      }
       if (old_sleep_wakeup_flag) {
         nfa_dm_cb.disc_cb.deact_pending = true;
         nfa_dm_cb.disc_cb.pending_deact_type = p_data->deactivate_type;
@@ -2298,6 +2318,10 @@ static void nfa_dm_disc_sm_poll_active(tNFA_DM_RF_DISC_SM_EVENT event,
         nfa_dm_cb.disc_cb.deact_pending = true;
         nfa_dm_cb.disc_cb.pending_deact_type = p_data->deactivate_type;
         status = nfa_dm_send_deactivate_cmd(p_data->deactivate_type);
+        if (status != NFA_STATUS_OK) {
+          LOG(ERROR) << StringPrintf(
+              "%s; Error calling nfa_dm_send_deactivate_cmd()", __func__);
+        }
         break;
       }
 
@@ -2308,6 +2332,10 @@ static void nfa_dm_disc_sm_poll_active(tNFA_DM_RF_DISC_SM_EVENT event,
         nfa_dm_cb.disc_cb.pending_deact_type = p_data->deactivate_type;
       } else {
         status = nfa_dm_send_deactivate_cmd(p_data->deactivate_type);
+        if (status != NFA_STATUS_OK) {
+          LOG(ERROR) << StringPrintf(
+              "%s; Error calling nfa_dm_send_deactivate_cmd()", __func__);
+        }
       }
 
       break;
@@ -2423,7 +2451,9 @@ static void nfa_dm_disc_sm_poll_active(tNFA_DM_RF_DISC_SM_EVENT event,
         nfa_dm_disc_new_state(NFA_DM_RFST_IDLE);
         nfa_dm_start_rf_discover();
       } else if (p_data->nfc_discover.deactivate.type ==
-                 NFC_DEACTIVATE_TYPE_DISCOVERY) {
+                     NFC_DEACTIVATE_TYPE_DISCOVERY ||
+                 p_data->nfc_discover.deactivate.type ==
+                     NFC_DEACTIVATE_TYPE_LPTD) {
         nfa_dm_disc_new_state(NFA_DM_RFST_DISCOVERY);
         /* if deactivation type is discovery and comes after 3 tentatives of
          * unsuccessful deactivation to sleep then reset the counter and  notify
@@ -2990,6 +3020,9 @@ tNFA_STATUS nfa_dm_rf_deactivate(tNFA_DEACTIVATE_TYPE deactivate_type) {
       deactivate_type = NFC_DEACTIVATE_TYPE_SLEEP_AF;
     else
       deactivate_type = NFC_DEACTIVATE_TYPE_SLEEP;
+  }
+  if (deactivate_type == NFA_DEACTIVATE_TYPE_LPTD) {
+    deactivate_type = NFC_DEACTIVATE_TYPE_LPTD;
   }
 
   if (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_IDLE) {

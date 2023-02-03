@@ -41,6 +41,7 @@ cc_library {
     ],
     cflags: [
         "-DDYN_ALLOC=1",
+        // "-DGKI_LEAKAGE_DEBUG",
         "-DBUILDCFG=1",
         "-Wall",
         "-Werror",
@@ -100,6 +101,7 @@ cc_library {
 
 }
 
+
 genrule {
     name: "NfcGeneratedPackets_rust_st",
     tools: [
@@ -142,6 +144,5 @@ rust_test_host {
         "liblog_rust",
     ],
 }
-
 
 // END system version

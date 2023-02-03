@@ -1344,6 +1344,18 @@ void nfa_ee_api_add_aid(tNFA_EE_MSG* p_data) {
     /* mark AID changed */
     p_cb->ecb_flags |= NFA_EE_ECB_FLAGS_AID;
     nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
+    // Case default AID is on DH: one ecb for DH and one ecb for default AID
+    // If default AID is DH then mask 0x10 (idx 4 is DH entry in ecb) is not set
+    // If no other type of routing done on DH, then default AID route is not
+    // taken into account
+    for (int i = 0; i < NFA_EE_NUM_ECBS; i++) {
+      if (nfa_ee_cb.ecb[i].nfcee_id == p_cb->nfcee_id) {
+        nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(&nfa_ee_cb.ecb[i]);
+        /* mark AID changed */
+        nfa_ee_cb.ecb[i].ecb_flags |= NFA_EE_ECB_FLAGS_AID;
+        break;
+      }
+    }
     nfa_ee_update_route_aid_size(p_cb);
 
     nfa_ee_start_timer();
@@ -1424,15 +1436,17 @@ void nfa_ee_api_remove_aid(tNFA_EE_MSG* p_data) {
     uint32_t xx;
     tNFA_EE_ECB* p_cb = nfa_ee_cb.ecb;
     for (xx = 0; xx < NFA_EE_MAX_EE_SUPPORTED; xx++, p_cb++) {
-      memset(&p_cb->aid_cfg[0], 0x00, sizeof(p_cb->aid_cfg));
-      memset(&p_cb->aid_len[0], 0x00, max_aid_entries);
-      memset(&p_cb->aid_pwr_cfg[0], 0x00, max_aid_entries);
-      memset(&p_cb->aid_rt_info[0], 0x00, max_aid_entries);
-      p_cb->aid_entries = 0;
+      if (p_cb->aid_entries) {
+        memset(&p_cb->aid_cfg[0], 0x00, sizeof(p_cb->aid_cfg));
+        memset(&p_cb->aid_len[0], 0x00, max_aid_entries);
+        memset(&p_cb->aid_pwr_cfg[0], 0x00, max_aid_entries);
+        memset(&p_cb->aid_rt_info[0], 0x00, max_aid_entries);
+        p_cb->aid_entries = 0;
 
-      p_cb->size_aid = 0;
+        p_cb->size_aid = 0;
 
-      nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
+        nfa_ee_cb.ee_cfged |= nfa_ee_ecb_to_mask(p_cb);
+      }
     }
 
     // Clear content of NFA_EE_CB_4_DH entry
@@ -2673,8 +2687,6 @@ void nfa_ee_nci_conn(tNFA_EE_MSG* p_data) {
             evt_data.data.len = p_pkt->len;
             evt_data.data.p_buf = (uint8_t*)(p_pkt + 1) + p_pkt->offset;
             event = NFA_EE_DATA_EVT;
-            p_pkt =
-                nullptr; /* so this function does not free this GKI buffer */
           }
         }
         break;
@@ -2718,7 +2730,6 @@ void nfa_ee_nci_action_ntf(tNFA_EE_MSG* p_data) {
 *******************************************************************************/
 void nfa_ee_nci_disc_req_ntf(tNFA_EE_MSG* p_data) {
   tNFC_EE_DISCOVER_REQ_REVT* p_cbk = p_data->disc_req.p_data;
-  tNFA_HANDLE ee_handle;
   tNFA_EE_ECB* p_cb = nullptr;
   uint8_t report_ntf = 0;
   uint8_t xx;
@@ -2729,8 +2740,6 @@ void nfa_ee_nci_disc_req_ntf(tNFA_EE_MSG* p_data) {
                       nfa_ee_cb.cur_ee);
 
   for (xx = 0; xx < p_cbk->num_info; xx++) {
-    ee_handle = NFA_HANDLE_GROUP_EE | p_cbk->info[xx].nfcee_id;
-
     p_cb = nfa_ee_find_ecb(p_cbk->info[xx].nfcee_id);
     if (!p_cb) {
       DLOG_IF(INFO, nfc_debug_enabled)
@@ -3151,7 +3160,6 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
   int max_len;
   tNFA_STATUS status = NFA_STATUS_FAILED;
   int cur_offset;
-  uint8_t max_tlv;
 
   /* update routing table: DH and the activated NFCEEs */
   max_len = (NFC_GetLmrtSize() > NFA_EE_ROUT_BUF_SIZE) ? NFC_GetLmrtSize()
@@ -3182,9 +3190,6 @@ void nfa_ee_lmrt_to_nfcc(__attribute__((unused)) tNFA_EE_MSG* p_data) {
   // Clear counter for automatically added proto sizes
   nfa_ee_cb.ecb[NFA_EE_CB_4_DH].size_dh_added_mask_proto = 0;
 
-  max_tlv =
-      (uint8_t)((max_len > NFA_EE_ROUT_MAX_TLV_SIZE) ? NFA_EE_ROUT_MAX_TLV_SIZE
-                                                     : max_len);
   cur_offset = 0;
   /* use the first byte of the buffer (p) to keep the num_tlv */
   *p = 0;

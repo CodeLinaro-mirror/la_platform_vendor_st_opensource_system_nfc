@@ -49,6 +49,9 @@
 
 #include "llcp_int.h"
 
+/*secure zone entry event from HAL*/
+#define HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT 0xC1
+
 /* NFC mandates support for at least one logical connection;
  * Update max_conn to the NFCC capability on InitRsp */
 #define NFC_SET_MAX_CONN_DEFAULT() \
@@ -159,6 +162,8 @@ static std::string nfc_hal_event_name(uint8_t event) {
       return "HAL_NFC_ERROR_EVT";
     case HAL_HCI_NETWORK_RESET:
       return "HCI_NETWORK_RESET";
+    case HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT:
+      return "HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT";
     default:
       return "???? UNKNOWN EVENT";
   }
@@ -650,6 +655,10 @@ static void nfc_main_hal_cback(uint8_t event, tHAL_NFC_STATUS status) {
       nfc_main_post_hal_evt(event, status);
       break;
 
+    case HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT:
+      /*received secure zone entry evt from TZ*/
+      (*nfc_cb.p_resp_cback)(NFC_TZ_SECURE_ZONE_DISABLE_NFC_REVT, nullptr);
+      break;
     default:
       DLOG_IF(INFO, nfc_debug_enabled)
           << StringPrintf("%s; unhandled event %x", __func__, event);

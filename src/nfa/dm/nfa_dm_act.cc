@@ -400,6 +400,10 @@ static void nfa_dm_nfc_response_cback(tNFC_RESPONSE_EVT event,
         LOG(ERROR) << __func__ << " - Got FW buffer overflow !";
         NFC_RestartOrAbort();
       }
+      if (appl_dta_mode_flag) {
+        dm_cback_data.status = p_data->status;
+        (*nfa_dm_cb.p_dm_cback)(NFA_DM_GEN_ERROR_EVT, &dm_cback_data);
+      }
       break;
 
     case NFC_NFCC_RESTART_REVT: /* NFCC has been re-initialized */
@@ -817,6 +821,7 @@ bool nfa_dm_act_deactivate(tNFA_DM_MSG* p_data) {
   /* Always allow deactivate to IDLE */
   /* Do not allow deactivate to SLEEP for T1T,NFCDEP, ISO15693 */
   if (p_data->deactivate.sleep_mode == false ||
+      p_data->deactivate.lptd_mode == true ||
       (nfa_dm_cb.disc_cb.activated_protocol != NFA_PROTOCOL_T1T &&
        (nfa_dm_cb.disc_cb.activated_protocol != NFA_PROTOCOL_NFC_DEP ||
         appl_dta_mode_flag) &&
@@ -838,6 +843,10 @@ bool nfa_dm_act_deactivate(tNFA_DM_MSG* p_data) {
     if (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_W4_ALL_DISCOVERIES) {
       /* Only deactivate to IDLE is allowed in this state. */
       deact_type = NFA_DEACTIVATE_TYPE_IDLE;
+    }
+    if (p_data->deactivate.lptd_mode == true) {
+      /* Dactivete to LPTD presence check. */
+      deact_type = NFA_DEACTIVATE_TYPE_LPTD;
     }
 
     if ((nfa_dm_cb.disc_cb.activated_protocol == NFA_PROTOCOL_NFC_DEP) &&

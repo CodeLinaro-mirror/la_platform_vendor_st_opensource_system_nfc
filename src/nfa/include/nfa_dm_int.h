@@ -135,6 +135,7 @@ typedef struct {
 typedef struct {
   NFC_HDR hdr;
   bool sleep_mode;
+  bool lptd_mode;
 } tNFA_DM_API_DEACTIVATE;
 
 /* data type for NFA_DM_API_SET_RF_DISC_DURATION_EVT */

@@ -311,6 +311,7 @@
 #define NCI_DEACTIVATE_TYPE_SLEEP 1     /* Sleep Mode    */
 #define NCI_DEACTIVATE_TYPE_SLEEP_AF 2  /* Sleep_AF Mode */
 #define NCI_DEACTIVATE_TYPE_DISCOVERY 3 /* Discovery     */
+#define NCI_DEACTIVATE_TYPE_LPTD 4 /* LPTD     */
 
 /**********************************************
  * NCI Deactivation Reasons

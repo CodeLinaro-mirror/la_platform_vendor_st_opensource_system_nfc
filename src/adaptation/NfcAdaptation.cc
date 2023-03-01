@@ -166,6 +166,19 @@ class NfcClientCallback : public INfcClientCallback {
 };
 
 class NfcHalDeathRecipient : public hidl_death_recipient {
+ private:
+  bool isShuttingdown() {
+    char val[PROPERTY_VALUE_MAX] = {0};
+    property_get("sys.powerctl", val, "");
+    ALOGD("sys.powerctl = %s", val);
+
+    if (!strncmp("shutdown", val, 8) || !strncmp("reboot", val, 6)) {
+      return true;
+    } else {
+      return false;
+    }
+  }
+
  public:
   android::sp<android::hardware::nfc::V1_0::INfc> mNfcDeathHal;
   NfcHalDeathRecipient(android::sp<android::hardware::nfc::V1_0::INfc>& mHal) {
@@ -175,14 +188,20 @@ class NfcHalDeathRecipient : public hidl_death_recipient {
   virtual void serviceDied(
       uint64_t /* cookie */,
       const wp<::android::hidl::base::V1_0::IBase>& /* who */) {
-    ALOGE(
-        "NfcHalDeathRecipient::serviceDied - Nfc-Hal service died. Killing "
-        "NfcService");
     if (mNfcDeathHal) {
       mNfcDeathHal->unlinkToDeath(this);
     }
     mNfcDeathHal = NULL;
-    abort();
+    if (isShuttingdown()) {
+      ALOGE(
+          "NfcHalDeathRecipient::serviceDied - skip Killing "
+          "NfcService");
+    } else {
+      ALOGE(
+          "NfcHalDeathRecipient::serviceDied - no skip Killing "
+          "NfcService");
+      abort();
+    }
   }
   void finalize() {
     if (mNfcDeathHal) {
@@ -463,7 +482,7 @@ void NfcAdaptation::Initialize() {
   initializeNciResetTypeFlag();
 
   DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s: enter", func);
-  LOG(INFO) << StringPrintf("%s; ver=%s nfa=%s st=130-20220408-22W12p2", func,
+  LOG(INFO) << StringPrintf("%s; ver=%s nfa=%s st=130-20220929-22W39p0", func,
                             "AndroidQ", "ST");
 
   nfc_storage_path = NfcConfig::getString(NAME_NFA_STORAGE, "/data/nfc");
@@ -972,7 +991,9 @@ bool NfcAdaptation::DownloadFirmware() {
   DLOG_IF(INFO, nfc_debug_enabled)
       << StringPrintf("%s; try open HAL", __func__);
   HalOpen(HalDownloadFirmwareCallback, HalDownloadFirmwareDataCallback);
-  mHalOpenCompletedEvent.wait();
+  // wait up to 60s, if not opened in this delay, give up and close anyway.
+  mHalOpenCompletedEvent.wait(60000);
+  mHalOpenCompletedEvent.unlock();
 
   DLOG_IF(INFO, nfc_debug_enabled)
       << StringPrintf("%s; try close HAL", __func__);
@@ -1115,6 +1136,7 @@ ThreadCondVar::ThreadCondVar() {
   pthread_condattr_t CondAttr;
 
   pthread_condattr_init(&CondAttr);
+  pthread_condattr_setclock(&CondAttr, CLOCK_MONOTONIC);
   pthread_cond_init(&mCondVar, &CondAttr);
 
   pthread_condattr_destroy(&CondAttr);
@@ -1143,6 +1165,32 @@ ThreadCondVar::~ThreadCondVar() { pthread_cond_destroy(&mCondVar); }
 void ThreadCondVar::wait() {
   pthread_cond_wait(&mCondVar, *this);
   pthread_mutex_unlock(*this);
+}
+
+bool ThreadCondVar::wait(long millisec) {
+  bool retVal = false;
+  struct timespec absoluteTime;
+
+  if (clock_gettime(CLOCK_MONOTONIC, &absoluteTime) == -1) {
+    LOG(ERROR) << StringPrintf("ThreadCondVar::wait: fail get time; errno=0x%X",
+                               errno);
+  } else {
+    absoluteTime.tv_sec += millisec / 1000;
+    long ns = absoluteTime.tv_nsec + ((millisec % 1000) * 1000000);
+    if (ns > 1000000000) {
+      absoluteTime.tv_sec++;
+      absoluteTime.tv_nsec = ns - 1000000000;
+    } else
+      absoluteTime.tv_nsec = ns;
+  }
+
+  int waitResult = pthread_cond_timedwait(&mCondVar, *this, &absoluteTime);
+  if ((waitResult != 0) && (waitResult != ETIMEDOUT))
+    LOG(ERROR) << StringPrintf("CondVar::wait: fail timed wait; error=0x%X",
+                               waitResult);
+  retVal = (waitResult == 0);  // waited successfully
+  if (retVal) pthread_mutex_unlock(*this);
+  return retVal;
 }
 
 /*******************************************************************************

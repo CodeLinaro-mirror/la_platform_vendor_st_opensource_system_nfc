@@ -121,7 +121,10 @@ static bool gki_alloc_free_queue(uint8_t id) {
 **
 *******************************************************************************/
 void gki_buffer_init(void) {
-  uint8_t i, tt, mb;
+#if (GKI_NUM_FIXED_BUF_POOLS > 0)
+  uint8_t i;
+#endif
+  uint8_t tt, mb;
   tGKI_COM_CB* p_cb = &gki_cb.com;
 
   /* Initialize mailboxes */
@@ -212,10 +215,12 @@ void gki_buffer_init(void) {
   gki_init_free_queue(15, GKI_BUF15_SIZE, GKI_BUF15_MAX, p_cb->bufpool15);
 #endif
 
-  /* add pools to the pool_list which is arranged in the order of size */
+/* add pools to the pool_list which is arranged in the order of size */
+#if (GKI_NUM_FIXED_BUF_POOLS > 0)
   for (i = 0; i < GKI_NUM_FIXED_BUF_POOLS; i++) {
     p_cb->pool_list[i] = i;
   }
+#endif
 
   p_cb->curr_total_no_of_pools = GKI_NUM_FIXED_BUF_POOLS;
 
@@ -303,6 +308,11 @@ void* GKI_getbuf(uint16_t size) {
   Q = &gki_cb.com.freeq[p_hdr->q_id];
   if (++Q->cur_cnt > Q->max_cnt) Q->max_cnt = Q->cur_cnt;
   GKI_enable();
+#if ((!defined(ST21NFC)) || defined(GKI_LEAKAGE_DEBUG))
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+      "%s %p %d:%d", __func__, ((uint8_t*)p_hdr + BUFFER_HDR_SIZE), Q->cur_cnt,
+      Q->max_cnt);
+#endif
   UNUSED(gki_alloc_free_queue);
   return (void*)((uint8_t*)p_hdr + BUFFER_HDR_SIZE);
 #else
@@ -508,6 +518,11 @@ void GKI_freebuf(void* p_buf) {
   Q = &gki_cb.com.freeq[p_hdr->q_id];
   if (Q->cur_cnt > 0) Q->cur_cnt--;
   GKI_enable();
+#ifdef GKI_LEAKAGE_DEBUG
+  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+      "%s %p %d:%d", __func__, ((uint8_t*)p_hdr + BUFFER_HDR_SIZE), Q->cur_cnt,
+      Q->max_cnt);
+#endif
 
   GKI_os_free(p_hdr);
 #else
@@ -1359,7 +1374,7 @@ uint16_t GKI_poolutilization(uint8_t pool_id) {
 #if (defined(ST21NFC) && defined(DYN_ALLOC))
   UNUSED(pool_id);
   Q = &gki_cb.com.freeq[0];
-  return (Q->max_cnt * 100) / (GKI_BUF0_MAX + GKI_BUF1_MAX + GKI_BUF2_MAX +
+  return (Q->cur_cnt * 100) / (GKI_BUF0_MAX + GKI_BUF1_MAX + GKI_BUF2_MAX +
                                GKI_BUF3_MAX + GKI_BUF4_MAX);
 #else
   if (pool_id >= GKI_NUM_TOTAL_BUF_POOLS) return (100);

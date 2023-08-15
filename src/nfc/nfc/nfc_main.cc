@@ -49,9 +49,6 @@
 
 #include "llcp_int.h"
 
-/*secure zone entry event from HAL*/
-#define HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT 0xC1
-
 /* NFC mandates support for at least one logical connection;
  * Update max_conn to the NFCC capability on InitRsp */
 #define NFC_SET_MAX_CONN_DEFAULT() \
@@ -161,8 +158,6 @@ static std::string nfc_hal_event_name(uint8_t event) {
       return "HAL_NFC_ERROR_EVT";
     case HAL_HCI_NETWORK_RESET:
       return "HCI_NETWORK_RESET";
-    case HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT:
-      return "HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT";
     default:
       return "???? UNKNOWN EVENT";
   }
@@ -435,7 +430,7 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
 
   switch (p_msg->hal_evt) {
     case HAL_NFC_OPEN_CPLT_EVT: /* only for failure case */
-      if(p_msg->status == HAL_NFC_STATUS_SECURE_ZONE)
+      if(p_msg->status == HAL_NFC_STATUS_FAILED)
         nfc_sec_flag = true;
       else
         nfc_sec_flag = false;
@@ -543,6 +538,10 @@ void nfc_main_handle_hal_evt(tNFC_HAL_EVT_MSG* p_msg) {
             nfc_enabled(NFC_STATUS_FAILED, nullptr);
             return;
           }
+          break;
+        case HAL_NFC_STATUS_FAILED:
+          DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf("%s; TZ HAL event to switch OFF NFC", __func__);
+          nfc_ncif_event_status(NFC_TZ_SECURE_ZONE_DISABLE_NFC_REVT, HAL_NFC_STATUS_FAILED);
           break;
 
         case HAL_HCI_NETWORK_RESET:
@@ -652,11 +651,6 @@ static void nfc_main_hal_cback(uint8_t event, tHAL_NFC_STATUS status) {
     case HAL_NFC_ERROR_EVT:
     case HAL_HCI_NETWORK_RESET:
       nfc_main_post_hal_evt(event, status);
-      break;
-
-    case HAL_TZ_SECURE_ZONE_DISABLE_NFC_EVT:
-      /*received secure zone entry evt from TZ*/
-      (*nfc_cb.p_resp_cback)(NFC_TZ_SECURE_ZONE_DISABLE_NFC_REVT, nullptr);
       break;
     default:
       DLOG_IF(INFO, nfc_debug_enabled)

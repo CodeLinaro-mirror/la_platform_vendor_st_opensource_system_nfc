@@ -186,9 +186,6 @@ typedef uint8_t tNFC_STATUS;
 #define NFC_TL_SIZE 2
 #define NFC_SAVED_CMD_SIZE 2
 
-/*NFC secure zone event*/
-#define NFC_TZ_SECURE_ZONE_DISABLE_NFC_REVT 0xC01
-
 typedef tNCI_DISCOVER_MAPS tNFC_DISCOVER_MAPS;
 typedef tNCI_DISCOVER_PARAMS tNFC_DISCOVER_PARAMS;
 
@@ -227,7 +224,8 @@ enum {
   NFC_NFCC_POWER_OFF_REVT,          /* 18 NFCC turned off               */
   NFC_SET_POWER_SUB_STATE_REVT,     /* 19 Set power sub state response  */
   NFC_NFCEE_PL_CONTROL_REVT,        /* 20 NFCEE Power/Link Ctrl response*/
-  NFC_NFCEE_STATUS_REVT             /* 21 NFCEE Status Notification     */
+  NFC_NFCEE_STATUS_REVT,             /* 21 NFCEE Status Notification     */
+  NFC_TZ_SECURE_ZONE_DISABLE_NFC_REVT  /* 22 TZ secure zone event to switch OFF NFC */
 
 };
 typedef uint16_t tNFC_RESPONSE_EVT;

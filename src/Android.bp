@@ -110,18 +110,9 @@ cc_library {
     system_ext_specific: true,    
     shared_libs: [
         "libcutils",
+        "libstatssocket",
     ],
     target: {
-        android: {
-            shared_libs: [
-                "libstatssocket",
-            ],
-        },
-        host: {
-            static_libs: [
-                "libstatssocket",
-            ],
-        },
         darwin: {
             enabled: false,
         },

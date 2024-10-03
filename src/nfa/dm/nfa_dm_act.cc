@@ -30,15 +30,13 @@
  *  machine.
  *
  ******************************************************************************/
-#include <string.h>
-
+#include <android-base/logging.h>
 #include <android-base/stringprintf.h>
-#include <base/logging.h>
+#include <string.h>
 
 #include "nci_hmsgs.h"
 #include "nfa_api.h"
 #include "nfa_ce_int.h"
-#include "nfa_p2p_int.h"
 #include "nfa_rw_api.h"
 #include "nfa_rw_int.h"
 
@@ -54,13 +52,14 @@
 
 using android::base::StringPrintf;
 
-extern bool nfc_debug_enabled;
-
 /* This is the timeout value to guarantee disable is performed within reasonable
  * amount of time */
 #ifndef NFA_DM_DISABLE_TIMEOUT_VAL
 #define NFA_DM_DISABLE_TIMEOUT_VAL 1000
 #endif
+
+extern tNFA_TECHNOLOGY_MASK dm_disc_listen_mask_dfl;
+extern tNFA_TECHNOLOGY_MASK dm_disc_poll_mask_dfl;
 
 static void nfa_dm_set_init_nci_params(void);
 static tNFA_STATUS nfa_dm_start_polling(void);
@@ -104,8 +103,8 @@ static void nfa_dm_module_init_cback(void) {
 static void nfa_dm_nfcc_power_mode_proc_complete_cback(void) {
   tNFA_DM_PWR_MODE_CHANGE power_mode_change;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s; nfcc_pwr_mode = 0x%x", __func__, nfa_dm_cb.nfcc_pwr_mode);
+  LOG(DEBUG) << StringPrintf("%s; nfcc_pwr_mode = 0x%x", __func__,
+                             nfa_dm_cb.nfcc_pwr_mode);
 
   /* if NFCC power state is change to full power */
   if (nfa_dm_cb.nfcc_pwr_mode != NFA_DM_PWR_MODE_OFF_SLEEP) {
@@ -147,7 +146,8 @@ static void nfa_dm_set_init_nci_params(void) {
   uint8_t xx;
 
   /* set NCI default value if other than zero */
-  if (NFC_GetNCIVersion() == NCI_VERSION_2_0) {
+
+  if (NFC_GetNCIVersion() >= NCI_VERSION_2_0) {
     /* Default Values: For each identifier
      * Octet 0-1   = OxFF
      * Octet 2     = Ox02
@@ -192,21 +192,13 @@ static void nfa_dm_set_init_nci_params(void) {
   */
 
   /* FWI */
-  /* Align core stack with CLF default values, user can set p_nfa_dm_ce_cfg[] to
-   * force setting at each parameter
-   * at reset. In case of exclusive RF mode, CORE_SET_CONFIG_CMD will be sent if
-   * the parameter value set in the NFA API
-   * differs from the core stack internal value & if the enable bit for the
-   * protocol is set in the API listen parameter
-   */
-  nfa_dm_cb.params.li_a_rats_tb1[0] = 0x40;
-  nfa_dm_cb.params.li_a_rats_tc1[0] = 0x02;
+  nfa_dm_cb.params.fwi[0] = 0x04;
 
   /* WT */
   nfa_dm_cb.params.wt[0] = 14;
 
   /* Set CE default configuration */
-  if (p_nfa_dm_ce_cfg[0] && NFC_GetNCIVersion() != NCI_VERSION_2_0) {
+  if (p_nfa_dm_ce_cfg[0] && NFC_GetNCIVersion() < NCI_VERSION_2_0) {
     nfa_dm_check_set_config(p_nfa_dm_ce_cfg[0], &p_nfa_dm_ce_cfg[1], false);
   }
 
@@ -231,13 +223,13 @@ static void nfa_dm_set_init_nci_params(void) {
 **
 *******************************************************************************/
 void nfa_dm_proc_nfcc_power_mode(uint8_t nfcc_power_mode) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; nfcc_power_mode=%d", __func__, nfcc_power_mode);
+  LOG(DEBUG) << StringPrintf("%s; nfcc_power_mode=%d", __func__,
+                             nfcc_power_mode);
 
   /* if NFCC power mode is change to full power */
   if (nfcc_power_mode == NFA_DM_PWR_MODE_FULL) {
     memset(&nfa_dm_cb.params, 0x00, sizeof(tNFA_DM_PARAMS));
-    DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
+    LOG(DEBUG) << StringPrintf(
         "%s; setcfg_pending_mask=0x%x, setcfg_pending_num=%d", __func__,
         nfa_dm_cb.setcfg_pending_mask, nfa_dm_cb.setcfg_pending_num);
     nfa_dm_cb.setcfg_pending_mask = 0;
@@ -287,8 +279,8 @@ static void nfa_dm_nfc_response_cback(tNFC_RESPONSE_EVT event,
   tNFA_CONN_EVT_DATA conn_evt;
   uint8_t dm_cback_evt;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s; %s(0x%x)", __func__, nfa_dm_nfc_revt_2_str(event).c_str(), event);
+  LOG(DEBUG) << StringPrintf("%s; %s(0x%x)", __func__,
+                             nfa_dm_nfc_revt_2_str(event).c_str(), event);
 
   switch (event) {
     case NFC_ENABLE_REVT: /* 0  Enable event */
@@ -386,10 +378,6 @@ static void nfa_dm_nfc_response_cback(tNFC_RESPONSE_EVT event,
       break;
 
     case NFC_GEN_ERROR_REVT: /* generic error command or notification */
-      if (appl_dta_mode_flag) {
-        dm_cback_data.status = p_data->status;
-        (*nfa_dm_cb.p_dm_cback)(NFA_DM_GEN_ERROR_EVT, &dm_cback_data);
-      }
       break;
 
     case NFC_NFCC_RESTART_REVT: /* NFCC has been re-initialized */
@@ -413,8 +401,7 @@ static void nfa_dm_nfc_response_cback(tNFC_RESPONSE_EVT event,
 
     case NFC_NFCC_TIMEOUT_REVT:
     case NFC_NFCC_TRANSPORT_ERR_REVT:
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s; flags:0x%08x", __func__, nfa_dm_cb.flags);
+      LOG(DEBUG) << StringPrintf("%s; flags:0x%08x", __func__, nfa_dm_cb.flags);
       dm_cback_evt = (event == NFC_NFCC_TIMEOUT_REVT)
                          ? NFA_DM_NFCC_TIMEOUT_EVT
                          : NFA_DM_NFCC_TRANSPORT_ERR_EVT;
@@ -457,7 +444,7 @@ static void nfa_dm_nfc_response_cback(tNFC_RESPONSE_EVT event,
 *******************************************************************************/
 bool nfa_dm_enable(tNFA_DM_MSG* p_data) {
   tNFA_DM_CBACK_DATA dm_cback_data;
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   /* Check if NFA is already enabled */
   if (!(nfa_dm_cb.flags & NFA_DM_FLAGS_DM_IS_ACTIVE)) {
@@ -494,8 +481,8 @@ bool nfa_dm_enable(tNFA_DM_MSG* p_data) {
 **
 *******************************************************************************/
 bool nfa_dm_disable(tNFA_DM_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; graceful:%d", __func__, p_data->disable.graceful);
+  LOG(DEBUG) << StringPrintf("%s; graceful:%d", __func__,
+                             p_data->disable.graceful);
 
   if (p_data->disable.graceful) {
     /* if RF discovery is enabled */
@@ -544,11 +531,11 @@ bool nfa_dm_disable(tNFA_DM_MSG* p_data) {
 **
 *******************************************************************************/
 void nfa_dm_disable_complete(void) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if ((nfa_dm_cb.flags & NFA_DM_FLAGS_DM_DISABLING_NFC) == 0) {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s; proceeding with nfc core shutdown.", __func__);
+    LOG(DEBUG) << StringPrintf("%s; proceeding with nfc core shutdown.",
+                               __func__);
 
     nfa_dm_cb.flags |= NFA_DM_FLAGS_DM_DISABLING_NFC;
 
@@ -576,9 +563,8 @@ bool nfa_dm_set_config(tNFA_DM_MSG* p_data) {
   uint8_t buff[255];
   uint8_t* p = buff;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; p_data->setconfig.param_id: 0x%02X", __func__,
-                      p_data->setconfig.param_id);
+  LOG(DEBUG) << StringPrintf("%s; p_data->setconfig.param_id: 0x%02X", __func__,
+                             p_data->setconfig.param_id);
 
   tNFA_DM_CBACK_DATA dm_cback_data;
 
@@ -588,15 +574,14 @@ bool nfa_dm_set_config(tNFA_DM_MSG* p_data) {
   } else {
     // Check param Id value that indicates if custon config
     if (p_data->setconfig.param_id == 0xFF) {
-      DLOG_IF(INFO, nfc_debug_enabled)
-          << StringPrintf("%s; p_data->setconfig.p_data[0]: 0x%02X", __func__,
-                          p_data->setconfig.p_data[0]);
+      LOG(DEBUG) << StringPrintf("%s; p_data->setconfig.p_data[0]: 0x%02X",
+                                 __func__, p_data->setconfig.p_data[0]);
 
       nfa_dm_cb.custom_config =
           (p_data->setconfig.p_data[0] == 0x01) ? true : false;
 
-      DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-          "%s; custom config: %d", __func__, nfa_dm_cb.custom_config);
+      LOG(DEBUG) << StringPrintf("%s; custom config: %d", __func__,
+                                 nfa_dm_cb.custom_config);
 
       dm_cback_data.set_config.status = NFC_STATUS_OK;
       (*nfa_dm_cb.p_dm_cback)(NFA_DM_SET_CONFIG_EVT, &dm_cback_data);
@@ -646,12 +631,11 @@ bool nfa_dm_set_power_sub_state(tNFA_DM_MSG* p_data) {
   tNFC_STATUS status;
   tNFA_DM_CBACK_DATA dm_cback_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   nfa_dm_cb.power_state = p_data->set_power_state.screen_state;
   if (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_LISTEN_ACTIVE) {
-    DLOG_IF(INFO, nfc_debug_enabled)
-        << StringPrintf("%s; NFA_DM_RFST_LISTEN_ACTIVE", __func__);
+    LOG(DEBUG) << StringPrintf("%s; NFA_DM_RFST_LISTEN_ACTIVE", __func__);
     /* NFCC will give semantic error for power sub state command in Rf listen
      * active state */
     nfa_dm_cb.pending_power_state = nfa_dm_cb.power_state;
@@ -700,7 +684,7 @@ void nfa_dm_conn_cback_event_notify(uint8_t event, tNFA_CONN_EVT_DATA* p_data) {
 void nfa_dm_rel_excl_rf_control_and_notify(void) {
   tNFA_CONN_EVT_DATA conn_evt;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   /* Exclusive RF control stopped. Notify app */
   nfa_dm_cb.flags &= ~NFA_DM_FLAGS_EXCL_RF_ACTIVE;
@@ -728,7 +712,7 @@ void nfa_dm_rel_excl_rf_control_and_notify(void) {
 bool nfa_dm_act_request_excl_rf_ctrl(tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA conn_evt;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if (!nfa_dm_cb.p_excl_conn_cback) {
     if (nfa_dm_cb.disc_cb.disc_state != NFA_DM_RFST_IDLE) {
@@ -771,7 +755,7 @@ bool nfa_dm_act_request_excl_rf_ctrl(tNFA_DM_MSG* p_data) {
 *******************************************************************************/
 bool nfa_dm_act_release_excl_rf_ctrl(__attribute__((unused))
                                      tNFA_DM_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   /* nfa_dm_rel_excl_rf_control_and_notify() is called when discovery state goes
    * IDLE */
@@ -804,7 +788,7 @@ bool nfa_dm_act_deactivate(tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA conn_evt;
   tNFA_DEACTIVATE_TYPE deact_type;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   /* Always allow deactivate to IDLE */
   /* Do not allow deactivate to SLEEP for T1T,NFCDEP, ISO15693 */
@@ -837,27 +821,11 @@ bool nfa_dm_act_deactivate(tNFA_DM_MSG* p_data) {
       deact_type = NFA_DEACTIVATE_TYPE_LPTD;
     }
 
-    if ((nfa_dm_cb.disc_cb.activated_protocol == NFA_PROTOCOL_NFC_DEP) &&
-        ((nfa_dm_cb.flags & NFA_DM_FLAGS_EXCL_RF_ACTIVE) == 0x00) &&
-        appl_dta_mode_flag != true) {
-      /* Exclusive RF control doesn't use NFA P2P */
-      /* NFA P2P will deactivate NFC link after deactivating LLCP link */
-      if (!(nfa_dm_cb.flags & NFA_DM_FLAGS_P2P_PAUSED)) {
-        nfa_p2p_deactivate_llcp();
-      } else {
-        nfa_dm_rf_deactivate(deact_type);
-      }
+    if (nfa_dm_rf_deactivate(deact_type) == NFA_STATUS_OK) {
+      if (nfa_dm_cb.disc_cb.kovio_tle.in_use)
+        nfa_sys_stop_timer(&nfa_dm_cb.disc_cb.kovio_tle);
+      nfa_rw_stop_presence_check_timer();
       return true;
-    } else {
-      if ((nfa_dm_cb.disc_cb.activated_protocol != NFC_PROTOCOL_KOVIO) ||
-          (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_POLL_ACTIVE)) {
-        if (nfa_dm_rf_deactivate(deact_type) == NFA_STATUS_OK) {
-          if (nfa_dm_cb.disc_cb.kovio_tle.in_use)
-            nfa_sys_stop_timer(&nfa_dm_cb.disc_cb.kovio_tle);
-          nfa_rw_stop_presence_check_timer();
-          return true;
-        }
-      }
     }
   }
 
@@ -880,7 +848,7 @@ bool nfa_dm_act_deactivate(tNFA_DM_MSG* p_data) {
 **
 *******************************************************************************/
 bool nfa_dm_act_power_off_sleep(tNFA_DM_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   NFC_SetPowerOffSleep((bool)(p_data->hdr.layer_specific));
 
@@ -904,20 +872,6 @@ bool nfa_dm_act_reg_vsc(tNFA_DM_MSG* p_data) {
   return true;
 }
 
-/*******************************************************************************
-**
-** Function         nfa_dm_act_reg_restart
-**
-** Description      Process registers restart callback
-**
-** Returns          TRUE
-**
-*******************************************************************************/
-bool nfa_dm_act_reg_restart(__attribute__((unused)) tNFA_DM_MSG* p_data) {
-  LOG(INFO) << StringPrintf("%s; Restart CB registering", __func__);
-  NFC_RegRestartCback(p_data->reg_restart.p_cback);
-  return true;
-}
 /*******************************************************************************
 **
 ** Function         nfa_dm_act_send_vsc
@@ -979,7 +933,7 @@ tNFA_STATUS nfa_dm_start_polling(void) {
   tNFA_TECHNOLOGY_MASK poll_tech_mask;
   tNFA_DM_DISC_TECH_PROTO_MASK poll_disc_mask = 0;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   poll_tech_mask = nfa_dm_cb.poll_mask;
 
@@ -992,18 +946,6 @@ tNFA_STATUS nfa_dm_start_polling(void) {
       poll_disc_mask |= NFA_DM_DISC_MASK_PA_NFC_DEP;
       poll_disc_mask |= NFA_DM_DISC_MASK_P_LEGACY;
       poll_disc_mask |= NFA_DM_DISC_MASK_PA_MIFARE;
-    }
-    if (NFC_GetNCIVersion() == NCI_VERSION_2_0) {
-      if (poll_tech_mask & NFA_TECHNOLOGY_MASK_ACTIVE) {
-        poll_disc_mask |= NFA_DM_DISC_MASK_PACM_NFC_DEP;
-      }
-    } else {
-      if (poll_tech_mask & NFA_TECHNOLOGY_MASK_A_ACTIVE) {
-        poll_disc_mask |= NFA_DM_DISC_MASK_PAA_NFC_DEP;
-      }
-      if (poll_tech_mask & NFA_TECHNOLOGY_MASK_F_ACTIVE) {
-        poll_disc_mask |= NFA_DM_DISC_MASK_PFA_NFC_DEP;
-      }
     }
     if (poll_tech_mask & NFA_TECHNOLOGY_MASK_B) {
       poll_disc_mask |= NFA_DM_DISC_MASK_PB_ISO_DEP;
@@ -1022,15 +964,6 @@ tNFA_STATUS nfa_dm_start_polling(void) {
     if (poll_tech_mask & NFA_TECHNOLOGY_MASK_KOVIO) {
       poll_disc_mask |= NFA_DM_DISC_MASK_P_KOVIO;
     }
-
-    if (!(nfc_cb.nci_interfaces & (1 << NCI_INTERFACE_NFC_DEP))) {
-      /* Remove NFC-DEP related Discovery mask, if NFC_DEP interface is not
-       * supported */
-      poll_disc_mask &=
-          ~(NFA_DM_DISC_MASK_PACM_NFC_DEP | NFA_DM_DISC_MASK_PAA_NFC_DEP |
-            NFA_DM_DISC_MASK_PFA_NFC_DEP | NFA_DM_DISC_MASK_PF_NFC_DEP);
-    }
-
     nfa_dm_cb.poll_disc_handle = nfa_dm_add_rf_discover(
         poll_disc_mask, NFA_DM_DISC_HOST_ID_DH, nfa_dm_poll_disc_cback);
 
@@ -1057,7 +990,7 @@ tNFA_STATUS nfa_dm_start_polling(void) {
 bool nfa_dm_act_enable_polling(tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if ((!(nfa_dm_cb.flags & NFA_DM_FLAGS_POLLING_ENABLED)) &&
       (!(nfa_dm_cb.flags & NFA_DM_FLAGS_EXCL_RF_ACTIVE))) {
@@ -1091,19 +1024,14 @@ bool nfa_dm_act_enable_polling(tNFA_DM_MSG* p_data) {
 **
 *******************************************************************************/
 static bool nfa_dm_deactivate_polling(void) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if ((nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_W4_ALL_DISCOVERIES) ||
       (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_W4_HOST_SELECT)) {
     nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_IDLE);
     return false;
   } else if (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_POLL_ACTIVE) {
-    if (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_NFC_DEP) {
-      /* NFA P2P will deactivate NFC link after deactivating LLCP link */
-      nfa_p2p_deactivate_llcp();
-    } else {
-      nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_IDLE);
-    }
+    nfa_dm_rf_deactivate(NFA_DEACTIVATE_TYPE_IDLE);
     return true;
   } else {
     return false;
@@ -1122,7 +1050,7 @@ static bool nfa_dm_deactivate_polling(void) {
 bool nfa_dm_act_disable_polling(__attribute__((unused)) tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if (nfa_dm_cb.poll_disc_handle != NFA_HANDLE_INVALID) {
     nfa_dm_cb.flags &= ~NFA_DM_FLAGS_POLLING_ENABLED;
@@ -1156,7 +1084,7 @@ bool nfa_dm_act_disable_polling(__attribute__((unused)) tNFA_DM_MSG* p_data) {
 bool nfa_dm_act_enable_listening(__attribute__((unused)) tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   nfa_dm_cb.flags &= ~NFA_DM_FLAGS_LISTEN_DISABLED;
   evt_data.status = NFA_STATUS_OK;
@@ -1177,53 +1105,11 @@ bool nfa_dm_act_enable_listening(__attribute__((unused)) tNFA_DM_MSG* p_data) {
 bool nfa_dm_act_disable_listening(__attribute__((unused)) tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   nfa_dm_cb.flags |= NFA_DM_FLAGS_LISTEN_DISABLED;
   evt_data.status = NFA_STATUS_OK;
   nfa_dm_conn_cback_event_notify(NFA_LISTEN_DISABLED_EVT, &evt_data);
-
-  return true;
-}
-
-/*******************************************************************************
-**
-** Function         nfa_dm_act_pause_p2p
-**
-** Description      Process Pause P2P command
-**
-** Returns          TRUE (message buffer to be freed by caller)
-**
-*******************************************************************************/
-bool nfa_dm_act_pause_p2p(__attribute__((unused)) tNFA_DM_MSG* p_data) {
-  tNFA_CONN_EVT_DATA evt_data;
-
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
-
-  nfa_dm_cb.flags |= NFA_DM_FLAGS_P2P_PAUSED;
-  evt_data.status = NFA_STATUS_OK;
-  nfa_dm_conn_cback_event_notify(NFA_P2P_PAUSED_EVT, &evt_data);
-
-  return true;
-}
-
-/*******************************************************************************
-**
-** Function         nfa_dm_act_resume_p2p
-**
-** Description      Process resume P2P command
-**
-** Returns          TRUE (message buffer to be freed by caller)
-**
-*******************************************************************************/
-bool nfa_dm_act_resume_p2p(__attribute__((unused)) tNFA_DM_MSG* p_data) {
-  tNFA_CONN_EVT_DATA evt_data;
-
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
-
-  nfa_dm_cb.flags &= ~NFA_DM_FLAGS_P2P_PAUSED;
-  evt_data.status = NFA_STATUS_OK;
-  nfa_dm_conn_cback_event_notify(NFA_P2P_RESUMED_EVT, &evt_data);
 
   return true;
 }
@@ -1240,7 +1126,7 @@ bool nfa_dm_act_resume_p2p(__attribute__((unused)) tNFA_DM_MSG* p_data) {
 bool nfa_dm_act_send_raw_frame(tNFA_DM_MSG* p_data) {
   tNFC_STATUS status = NFC_STATUS_FAILED;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   /* If NFC link is activated */
   if ((nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_POLL_ACTIVE) ||
@@ -1286,25 +1172,6 @@ bool nfa_dm_act_send_raw_frame(tNFA_DM_MSG* p_data) {
 
 /*******************************************************************************
 **
-** Function         nfa_dm_set_p2p_listen_tech
-**
-** Description      Notify change of P2P listen technologies to NFA P2P
-**
-** Returns          TRUE (message buffer to be freed by caller)
-**
-*******************************************************************************/
-bool nfa_dm_set_p2p_listen_tech(tNFA_DM_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled) << StringPrintf(
-      "%s; tech_mask = %d", __func__, p_data->set_p2p_listen_tech.tech_mask);
-
-  nfa_p2p_update_listen_tech(p_data->set_p2p_listen_tech.tech_mask);
-  nfa_dm_conn_cback_event_notify(NFA_SET_P2P_LISTEN_TECH_EVT, nullptr);
-
-  return true;
-}
-
-/*******************************************************************************
-**
 ** Function         nfa_dm_act_start_rf_discovery
 **
 ** Description      Process start RF discovery command
@@ -1316,7 +1183,7 @@ bool nfa_dm_act_start_rf_discovery(__attribute__((unused))
                                    tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if (nfa_dm_cb.disc_cb.disc_flags & NFA_DM_DISC_FLAGS_ENABLED) {
     evt_data.status = NFA_STATUS_OK;
@@ -1348,7 +1215,7 @@ bool nfa_dm_act_stop_rf_discovery(__attribute__((unused)) tNFA_DM_MSG* p_data) {
 
   tNFA_DM_DISC_FLAGS disc_flags = nfa_dm_cb.disc_cb.disc_flags;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if (!(nfa_dm_cb.disc_cb.disc_flags & NFA_DM_DISC_FLAGS_ENABLED) ||
       (nfa_dm_cb.disc_cb.disc_state == NFA_DM_RFST_IDLE)) {
@@ -1414,7 +1281,7 @@ uint16_t nfa_dm_act_get_rf_disc_duration() {
 **
 *******************************************************************************/
 bool nfa_dm_act_select(tNFA_DM_MSG* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   nfa_dm_rf_discover_select(p_data->select.rf_disc_id, p_data->select.protocol,
                             p_data->select.rf_interface);
@@ -1433,7 +1300,7 @@ bool nfa_dm_act_select(tNFA_DM_MSG* p_data) {
 bool nfa_dm_act_update_rf_params(tNFA_DM_MSG* p_data) {
   tNFA_CONN_EVT_DATA conn_evt;
 
-  DLOG_IF(INFO, nfc_debug_enabled) << __func__;
+  LOG(DEBUG) << __func__;
 
   if (NFC_UpdateRFCommParams(&p_data->update_rf_params.params) !=
       NFC_STATUS_OK) {
@@ -1470,8 +1337,7 @@ bool nfa_dm_act_disable_timeout(__attribute__((unused)) tNFA_DM_MSG* p_data) {
 **
 *******************************************************************************/
 void nfa_dm_act_conn_cback_notify(uint8_t event, tNFA_CONN_EVT_DATA* p_data) {
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; event:0x%X", __func__, event);
+  LOG(DEBUG) << StringPrintf("%s; event:0x%X", __func__, event);
 
   /* Notify event using appropriate CONN_CBACK */
   nfa_dm_conn_cback_event_notify(event, p_data);
@@ -1510,8 +1376,7 @@ static void nfa_dm_act_data_cback(__attribute__((unused)) uint8_t conn_id,
   NFC_HDR* p_msg;
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; event = 0x%X", __func__, event);
+  LOG(DEBUG) << StringPrintf("%s; event = 0x%X", __func__, event);
 
   if (event == NFC_DATA_CEVT) {
     p_msg = (NFC_HDR*)p_data->data.p_data;
@@ -1561,8 +1426,7 @@ static void nfa_dm_excl_disc_cback(tNFA_DM_RF_DISC_EVT event,
                                    tNFC_DISCOVER* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; event:0x%02X", __func__, event);
+  LOG(DEBUG) << StringPrintf("%s; event:0x%02X", __func__, event);
 
   switch (event) {
     case NFA_DM_RF_DISC_START_EVT:
@@ -1671,8 +1535,7 @@ static void nfa_dm_poll_disc_cback(tNFA_DM_RF_DISC_EVT event,
                                    tNFC_DISCOVER* p_data) {
   tNFA_CONN_EVT_DATA evt_data;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; event:0x%02X", __func__, event);
+  LOG(DEBUG) << StringPrintf("%s; event:0x%02X", __func__, event);
 
   switch (event) {
     case NFA_DM_RF_DISC_START_EVT:
@@ -1699,40 +1562,13 @@ static void nfa_dm_poll_disc_cback(tNFA_DM_RF_DISC_EVT event,
       if (nfa_dm_cb.p_activate_ntf) {
         memcpy(nfa_dm_cb.p_activate_ntf, &(p_data->activate),
                sizeof(tNFC_ACTIVATE_DEVT));
-        if ((nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_NFC_DEP) &&
-            (nfa_dm_cb.disc_cb.activated_rf_interface ==
-             NFC_INTERFACE_NFC_DEP)) {
-          /* For P2P mode(Default DTA mode) open Raw channel to bypass LLCP
-           * layer. For LLCP DTA mode activate LLCP */
-          if ((appl_dta_mode_flag == 1) &&
-              ((nfa_dm_cb.eDtaMode & 0x0F) == NFA_DTA_DEFAULT_MODE)) {
-            /* Open raw channel in case of p2p for DTA testing */
-            NFC_SetStaticRfCback(nfa_dm_act_data_cback);
-            nfa_dm_notify_activation_status(NFA_STATUS_OK, nullptr);
-          } else {
-            if (!(nfa_dm_cb.flags & NFA_DM_FLAGS_P2P_PAUSED)) {
-              /* activate LLCP */
-              nfa_p2p_activate_llcp(p_data);
-              if (nfa_dm_cb.p_activate_ntf) {
-                GKI_freebuf(nfa_dm_cb.p_activate_ntf);
-                nfa_dm_cb.p_activate_ntf = nullptr;
-              }
-            } else {
-              DLOG_IF(INFO, nfc_debug_enabled)
-                  << StringPrintf("%s; P2P is paused", __func__);
-              nfa_dm_notify_activation_status(NFA_STATUS_OK, nullptr);
-            }
-          }
-        } else if ((nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T1T) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T2T) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T3T) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol ==
-                    NFC_PROTOCOL_ISO_DEP) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T5T) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol ==
-                    NFC_PROTOCOL_KOVIO) ||
-                   (nfa_dm_cb.disc_cb.activated_protocol ==
-                    NFC_PROTOCOL_MIFARE)) {
+        if ((nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T1T) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T2T) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T3T) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_ISO_DEP) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_T5T) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_KOVIO) ||
+            (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_MIFARE)) {
           /* Notify NFA tag sub-system */
           nfa_rw_proc_disc_evt(NFA_DM_RF_DISC_ACTIVATED_EVT, p_data, true);
         }
@@ -1764,17 +1600,8 @@ static void nfa_dm_poll_disc_cback(tNFA_DM_RF_DISC_EVT event,
         nfa_dm_cb.activated_nfcid_len = 0;
       }
 
-      if ((nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_NFC_DEP) &&
-          (nfa_dm_cb.disc_cb.activated_rf_interface == NFC_INTERFACE_NFC_DEP)) {
-        /*
-        ** If LLCP link is not deactivated yet,
-        ** LLCP will receive deactivation ntf through data callback.
-        ** NFA P2P will receive callback event from LLCP.
-        */
-      } else {
-        /* Notify NFA RW sub-systems */
-        nfa_rw_proc_disc_evt(NFA_DM_RF_DISC_DEACTIVATED_EVT, nullptr, true);
-      }
+      /* Notify NFA RW sub-systems */
+      nfa_rw_proc_disc_evt(NFA_DM_RF_DISC_DEACTIVATED_EVT, nullptr, true);
 
       /* if NFA sent NFA_ACTIVATED_EVT earlier */
       if (nfa_dm_cb.flags & NFA_DM_FLAGS_SEND_DEACTIVATED_EVT) {
@@ -1839,8 +1666,7 @@ void nfa_dm_notify_activation_status(tNFA_STATUS status,
   tNFC_RF_TECH_PARAMS* p_tech_params;
   uint8_t *p_nfcid = nullptr, nfcid_len;
 
-  DLOG_IF(INFO, nfc_debug_enabled)
-      << StringPrintf("%s; status:0x%X", __func__, status);
+  LOG(DEBUG) << StringPrintf("%s; status:0x%X", __func__, status);
 
   if (!nfa_dm_cb.p_activate_ntf) {
     /* this is for NFA P2P listen */
@@ -1888,17 +1714,7 @@ void nfa_dm_notify_activation_status(tNFA_STATUS status,
       nfcid_len = 0;
     }
 
-    /*
-    ** If not in exlusive RF mode, and
-    **      P2P activation, then push default NDEF message through SNEP
-    **      TAG activation, then read NDEF message
-    */
-    if (nfa_dm_cb.disc_cb.activated_protocol == NFC_PROTOCOL_NFC_DEP) {
-      /*
-      ** Default NDEF message will be put to NFC Forum defualt SNEP server
-      ** after receiving NFA_LLCP_ACTIVATED_EVT.
-      */
-    } else if (!(nfa_dm_cb.flags & NFA_DM_FLAGS_EXCL_RF_ACTIVE)) {
+    if (!(nfa_dm_cb.flags & NFA_DM_FLAGS_EXCL_RF_ACTIVE)) {
       /*
       ** if the same tag is activated then do not perform auto NDEF
       ** detection. Application may put a tag into sleep mode and
@@ -1944,6 +1760,60 @@ void nfa_dm_notify_activation_status(tNFA_STATUS status,
 
   GKI_freebuf(nfa_dm_cb.p_activate_ntf);
   nfa_dm_cb.p_activate_ntf = nullptr;
+}
+
+/*******************************************************************************
+**
+** Function         nfa_dm_act_change_discovery_tech
+**
+** Description      Process change listening command
+**
+** Returns          TRUE (message buffer to be freed by caller)
+**
+*******************************************************************************/
+bool nfa_dm_act_change_discovery_tech(tNFA_DM_MSG* p_data) {
+  tNFA_CONN_EVT_DATA evt_data;
+
+  LOG(DEBUG) << __func__;
+
+  if (p_data->change_discovery_tech.change_default_tech)
+    nfa_dm_cb.flags |= NFA_DM_FLAGS_DEFAULT_TECH_CHANGED;
+  else
+    nfa_dm_cb.flags &= ~NFA_DM_FLAGS_DEFAULT_TECH_CHANGED;
+
+  if (p_data->change_discovery_tech.is_revert_poll)
+    nfa_dm_cb.flags &= ~NFA_DM_FLAGS_POLL_TECH_CHANGED;
+  else
+    nfa_dm_cb.flags |= NFA_DM_FLAGS_POLL_TECH_CHANGED;
+
+  if (p_data->change_discovery_tech.is_revert_listen)
+    nfa_dm_cb.flags &= ~NFA_DM_FLAGS_LISTEN_TECH_CHANGED;
+  else
+    nfa_dm_cb.flags |= NFA_DM_FLAGS_LISTEN_TECH_CHANGED;
+
+  nfa_dm_cb.change_poll_mask = p_data->change_discovery_tech.change_poll_mask;
+  nfa_dm_cb.change_listen_mask =
+      p_data->change_discovery_tech.change_listen_mask;
+
+  if (nfa_dm_cb.flags & NFA_DM_FLAGS_DEFAULT_TECH_CHANGED) {
+    if (nfa_dm_cb.flags & NFA_DM_FLAGS_LISTEN_TECH_CHANGED) {
+      dm_disc_listen_mask_dfl = nfa_dm_cb.change_listen_mask;
+    } else if (nfa_dm_cb.change_listen_mask == 0xff) {
+      dm_disc_listen_mask_dfl = 0;
+    }
+    LOG(DEBUG) << StringPrintf("%s; dm_disc_listen_mask_dfl: 0x%x", __func__,
+                               dm_disc_listen_mask_dfl);
+    if (nfa_dm_cb.flags & NFA_DM_FLAGS_POLL_TECH_CHANGED) {
+      dm_disc_poll_mask_dfl = nfa_dm_cb.change_poll_mask;
+    } else if (nfa_dm_cb.change_poll_mask == 0xff) {
+      dm_disc_poll_mask_dfl = 0;
+    }
+  }
+
+  evt_data.status = NFA_STATUS_OK;
+  nfa_dm_conn_cback_event_notify(NFA_LISTEN_ENABLED_EVT, &evt_data);
+
+  return true;
 }
 
 /*******************************************************************************

@@ -73,7 +73,6 @@
 #define NFC_STATUS_ACTIVATION_FAILED NCI_STATUS_ACTIVATION_FAILED
 /* Tear Down Error      */
 #define NFC_STATUS_TEAR_DOWN NCI_STATUS_TEAR_DOWN
-/* RF frame corrupted   */
 #define NFC_STATUS_RF_FRAME_CORRUPTED NCI_STATUS_RF_FRAME_CORRUPTED
 /* RF transmission error*/
 #define NFC_STATUS_RF_TRANSMISSION_ERR NCI_STATUS_RF_TRANSMISSION_ERR
@@ -140,8 +139,6 @@ typedef uint8_t tNFC_STATUS;
 #define NFC_PMID_PF_BIT_RATE NCI_PARAM_ID_PF_BIT_RATE
 #define NFC_PMID_PF_BAILOUT NCI_PARAM_ID_PF_BAILOUT
 #define NFC_PMID_PF_DEVICES_LIMIT NCI_PARAM_ID_PF_DEVICES_LIMIT
-#define NFC_PMID_ATR_REQ_GEN_BYTES NCI_PARAM_ID_ATR_REQ_GEN_BYTES
-#define NFC_PMID_ATR_REQ_CONFIG NCI_PARAM_ID_ATR_REQ_CONFIG
 #define NFC_PMID_LA_HIST_BY NCI_PARAM_ID_LA_HIST_BY
 #define NFC_PMID_LA_NFCID1 NCI_PARAM_ID_LA_NFCID1
 #define NFC_PMID_LA_BIT_FRAME_SDD NCI_PARAM_ID_LA_BIT_FRAME_SDD
@@ -163,10 +160,6 @@ typedef uint8_t tNFC_STATUS;
 #define NFC_PMID_LI_A_RATS_TC1 NCI_PARAM_ID_LI_A_RATS_TC1
 #define NFC_PMID_LF_CON_BITR_F NCI_PARAM_ID_LF_CON_BITR_F
 #define NFC_PMID_LF_T3T_RD_ALLOWED NCI_PARAM_ID_LF_T3T_RD_ALLOWED
-#define NFC_PMID_WT NCI_PARAM_ID_WT
-#define NFC_PMID_ATR_RES_GEN_BYTES NCI_PARAM_ID_ATR_RES_GEN_BYTES
-#define NFC_PMID_ATR_RSP_CONFIG NCI_PARAM_ID_ATR_RSP_CONFIG
-#define NFC_PMID_PACM_BIT_RATE NCI_PARAM_ID_PACM_BIT_RATE
 #define NFC_PMID_RF_FIELD_INFO NCI_PARAM_ID_RF_FIELD_INFO
 
 /* Technology based routing  */
@@ -413,7 +406,7 @@ extern uint8_t NFC_GetNCIVersion();
 /* Type5Tag    - NFC-V/ISO15693*/
 #define NFC_PROTOCOL_T5T NFC_PROTOCOL_T5T_(NFC_GetNCIVersion())
 #define NFC_PROTOCOL_T5T_(x) \
-  (((x) == NCI_VERSION_2_0) ? NCI_PROTOCOL_T5T : NCI_PROTOCOL_15693)
+  (((x) >= NCI_VERSION_2_0) ? NCI_PROTOCOL_T5T : NCI_PROTOCOL_15693)
 #define NFC_PROTOCOL_CI NCI_PROTOCOL_CI
 /* Type 4A,4B  - NFC-A or NFC-B   */
 #define NFC_PROTOCOL_ISO_DEP NCI_PROTOCOL_ISO_DEP
@@ -429,18 +422,12 @@ typedef uint8_t tNFC_PROTOCOL;
 #define NFC_DISCOVERY_TYPE_POLL_A NCI_DISCOVERY_TYPE_POLL_A
 #define NFC_DISCOVERY_TYPE_POLL_B NCI_DISCOVERY_TYPE_POLL_B
 #define NFC_DISCOVERY_TYPE_POLL_F NCI_DISCOVERY_TYPE_POLL_F
-#define NFC_DISCOVERY_TYPE_POLL_A_ACTIVE NCI_DISCOVERY_TYPE_POLL_A_ACTIVE
-#define NFC_DISCOVERY_TYPE_POLL_F_ACTIVE NCI_DISCOVERY_TYPE_POLL_F_ACTIVE
-#define NFC_DISCOVERY_TYPE_POLL_ACTIVE NCI_DISCOVERY_TYPE_POLL_ACTIVE
 #define NFC_DISCOVERY_TYPE_POLL_V NCI_DISCOVERY_TYPE_POLL_V
 #define NFC_DISCOVERY_TYPE_POLL_B_PRIME NCI_DISCOVERY_TYPE_POLL_B_PRIME
 #define NFC_DISCOVERY_TYPE_POLL_KOVIO NCI_DISCOVERY_TYPE_POLL_KOVIO
 #define NFC_DISCOVERY_TYPE_LISTEN_A NCI_DISCOVERY_TYPE_LISTEN_A
 #define NFC_DISCOVERY_TYPE_LISTEN_B NCI_DISCOVERY_TYPE_LISTEN_B
 #define NFC_DISCOVERY_TYPE_LISTEN_F NCI_DISCOVERY_TYPE_LISTEN_F
-#define NFC_DISCOVERY_TYPE_LISTEN_A_ACTIVE NCI_DISCOVERY_TYPE_LISTEN_A_ACTIVE
-#define NFC_DISCOVERY_TYPE_LISTEN_F_ACTIVE NCI_DISCOVERY_TYPE_LISTEN_F_ACTIVE
-#define NFC_DISCOVERY_TYPE_LISTEN_ACTIVE NCI_DISCOVERY_TYPE_LISTEN_ACTIVE
 #define NFC_DISCOVERY_TYPE_LISTEN_ISO15693 NCI_DISCOVERY_TYPE_LISTEN_ISO15693
 #define NFC_DISCOVERY_TYPE_LISTEN_B_PRIME NCI_DISCOVERY_TYPE_LISTEN_B_PRIME
 typedef uint8_t tNFC_DISCOVERY_TYPE;
@@ -463,7 +450,6 @@ typedef uint8_t tNFC_BIT_RATE;
 #define NFC_INTERFACE_EE_DIRECT_RF NCI_INTERFACE_EE_DIRECT_RF
 #define NFC_INTERFACE_FRAME NCI_INTERFACE_FRAME
 #define NFC_INTERFACE_ISO_DEP NCI_INTERFACE_ISO_DEP
-#define NFC_INTERFACE_NFC_DEP NCI_INTERFACE_NFC_DEP
 #define NFC_INTERFACE_MIFARE NCI_INTERFACE_MIFARE
 typedef tNCI_INTF_TYPE tNFC_INTF_TYPE;
 
@@ -587,8 +573,6 @@ typedef uint8_t tNFC_VS_EVT;
 typedef void(tNFC_VS_CBACK)(tNFC_VS_EVT event, uint16_t data_len,
                             uint8_t* p_data);
 
-typedef void(tNFC_RESTART_CBACK)();
-
 /* the events reported on tNFC_DISCOVER_CBACK */
 enum {
   NFC_START_DEVT = NFC_FIRST_DEVT, /* Status of NFC_DiscoveryStart     */
@@ -598,8 +582,10 @@ enum {
   NFC_ACTIVATE_DEVT,               /* RF interface is activated        */
   NFC_DEACTIVATE_DEVT              /* Status of RF deactivation        */
   ,
-  NFC_INTF_ACTIVATED_DEVT /* send the raw data of RF_INTF_ACTIVATED_NTF to
+  NFC_INTF_ACTIVATED_DEVT, /* send the raw data of RF_INTF_ACTIVATED_NTF to
                              wallet */
+  NFC_WPT_START_DEVT,      /* Status of NFC_StartPowerTransfert*/
+  NFC_WPT_RESULT_DEVT,     /* Wireless Power Transfert ended   */
 };
 typedef uint16_t tNFC_DISCOVER_EVT;
 
@@ -614,6 +600,7 @@ typedef struct {
                             13) Available after Technology Detection */
   uint8_t sensb_res[NFC_MAX_SENSB_RES_LEN]; /* SENSB_RES Response (ATQ) */
   uint8_t nfcid0[NFC_NFCID0_MAX_LEN];
+  uint8_t fwi;
 } tNFC_RF_PB_PARAMS;
 
 #define NFC_MAX_SENSF_RES_LEN NCI_MAX_SENSF_RES_LEN
@@ -688,7 +675,6 @@ typedef struct {
   uint8_t ats_res[NFC_MAX_ATS_LEN]; /* ATS RES                          */
   bool nad_used;                    /* NAD is used or not               */
   uint8_t fwi;                      /* Frame Waiting time Integer       */
-  uint8_t li_a_rats_tb1;            /* RATS response interface TB1      */
   uint8_t sfgi;                     /* Start-up Frame Guard time Integer*/
   uint8_t his_byte_len;             /* len of historical bytes          */
   uint8_t his_byte[NFC_MAX_HIS_BYTES_LEN]; /* historical bytes             */
@@ -697,28 +683,6 @@ typedef struct {
 typedef struct {
   uint8_t rats; /* RATS */
 } tNFC_INTF_LA_ISO_DEP;
-
-typedef struct {
-  uint8_t atr_res_len;                      /* Length of ATR_RES            */
-  uint8_t atr_res[NFC_MAX_ATS_LEN];         /* ATR_RES (Byte 3 - Byte 17+n) */
-  uint8_t max_payload_size;                 /* 64, 128, 192 or 254          */
-  uint8_t gen_bytes_len;                    /* len of general bytes         */
-  uint8_t gen_bytes[NFC_MAX_GEN_BYTES_LEN]; /* general bytes           */
-  uint8_t
-      waiting_time; /* WT -> Response Waiting Time RWT = (256 x 16/fC) x 2WT */
-} tNFC_INTF_PA_NFC_DEP;
-
-/* Note: keep tNFC_INTF_PA_NFC_DEP data member in the same order as
- * tNFC_INTF_LA_NFC_DEP */
-typedef struct {
-  uint8_t atr_req_len;                      /* Length of ATR_REQ            */
-  uint8_t atr_req[NFC_MAX_ATS_LEN];         /* ATR_REQ (Byte 3 - Byte 18+n) */
-  uint8_t max_payload_size;                 /* 64, 128, 192 or 254          */
-  uint8_t gen_bytes_len;                    /* len of general bytes         */
-  uint8_t gen_bytes[NFC_MAX_GEN_BYTES_LEN]; /* general bytes           */
-} tNFC_INTF_LA_NFC_DEP;
-typedef tNFC_INTF_LA_NFC_DEP tNFC_INTF_LF_NFC_DEP;
-typedef tNFC_INTF_PA_NFC_DEP tNFC_INTF_PF_NFC_DEP;
 
 #define NFC_MAX_ATTRIB_LEN NCI_MAX_ATTRIB_LEN
 
@@ -754,10 +718,6 @@ typedef struct {
     tNFC_INTF_PA_ISO_DEP pa_iso;
     tNFC_INTF_LB_ISO_DEP lb_iso;
     tNFC_INTF_PB_ISO_DEP pb_iso;
-    tNFC_INTF_LA_NFC_DEP la_nfc;
-    tNFC_INTF_PA_NFC_DEP pa_nfc;
-    tNFC_INTF_LF_NFC_DEP lf_nfc;
-    tNFC_INTF_PF_NFC_DEP pf_nfc;
     tNFC_INTF_FRAME frame;
   } intf_param; /* Activation Parameters   0 - n Bytes */
 } tNFC_INTF_PARAMS;
@@ -796,6 +756,7 @@ typedef union {
   tNFC_DEACTIVATE_DEVT deactivate;
   tNFC_INTF_ACTIVATED_DEVT
       intf_activated; /* send the raw data of RF_INTF_ACTIVATED_NTF to wallet */
+  uint8_t wpt_result;
 } tNFC_DISCOVER;
 
 typedef struct {
@@ -1047,7 +1008,7 @@ extern tNFC_STATUS NFC_DiscoveryStart(uint8_t num_params,
 **                  reported by tNFC_DISCOVER_CBACK as NFC_SELECT_DEVT.
 **
 ** Parameters       rf_disc_id - The ID identifies the remote device.
-**                  protocol - the logical endpoint on the remote devide
+**                  protocol - the logical endpoint on the remote device
 **                  rf_interface - the RF interface to communicate with NFCC
 **
 ** Returns          tNFC_STATUS
@@ -1055,6 +1016,24 @@ extern tNFC_STATUS NFC_DiscoveryStart(uint8_t num_params,
 *******************************************************************************/
 extern tNFC_STATUS NFC_DiscoverySelect(uint8_t rf_disc_id, uint8_t protocol,
                                        uint8_t rf_interface);
+
+/*******************************************************************************
+**
+** Function         NFC_StartPowerTransfert
+**
+** Description      If tNFC_DISCOVER_CBACK reports status=NFC_MULTIPLE_PROT,
+**                  the application needs to use this function to select the
+**                  the logical endpoint to continue. The response from NFCC is
+**                  reported by tNFC_DISCOVER_CBACK as NFC_SELECT_DEVT.
+**
+** Parameters       rf_disc_id - The ID identifies the remote device.
+**                  protocol - the logical endpoint on the remote device
+**                  rf_interface - the RF interface to communicate with NFCC
+**
+** Returns          tNFC_STATUS
+**
+*******************************************************************************/
+extern tNFC_STATUS NFC_StartPowerTransfert(uint8_t* p_param, uint8_t param_len);
 
 /*******************************************************************************
 **
@@ -1286,29 +1265,6 @@ extern tNFC_STATUS NFC_SetForcedNfceeRouting(bool enable, uint8_t nfcee_id,
 *******************************************************************************/
 extern tNFC_STATUS NFC_RegVSCback(bool is_register, tNFC_VS_CBACK* p_cback);
 
-/*******************************************************************************
-**
-** Function         NFC_RegRestartCback
-**
-** Description      This function is called to register or de-register a
-**                  callback function to receive restart requests
-**
-** Returns          tNFC_STATUS
-**
-*******************************************************************************/
-extern void NFC_RegRestartCback(void* p_cback);
-
-/*******************************************************************************
-**
-** Function         NFC_RestartOrAbort
-**
-** Description      This function calls the above callback if exists, otherwise
-**                  aborts()
-**
-** Returns          tNFC_STATUS
-**
-*******************************************************************************/
-extern void NFC_RestartOrAbort();
 /*******************************************************************************
 **
 ** Function         NFC_SendVsCommand

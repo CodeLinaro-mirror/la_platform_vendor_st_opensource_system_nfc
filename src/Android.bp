@@ -38,6 +38,7 @@ cc_library {
         // Add for AIDL
         "android.hardware.nfc-V1-ndk",
         "libstnfcutils",
+        "libaconfig_storage_read_api_cc",
         "libstatslog_nfc_st",
         "libnfc-nci_flags_st",
     ],
